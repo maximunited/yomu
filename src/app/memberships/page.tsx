@@ -49,6 +49,7 @@ interface Brand {
 
 export default function MembershipsPage() {
   const { user, isLoaded, isSignedIn } = useUser();
+  const userId = user?.id;
   const { t, language } = useLanguage();
   const router = useRouter();
   const [customMembership, setCustomMembership] = useState({
@@ -390,7 +391,7 @@ export default function MembershipsPage() {
     if (isSignedIn) {
       loadData();
     }
-  }, [isSignedIn, t]);
+  }, [isSignedIn, userId, t]);
 
   // Note: Do not early-return before all hooks are called. Authentication gates are placed later.
 

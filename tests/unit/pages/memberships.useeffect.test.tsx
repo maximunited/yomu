@@ -115,16 +115,24 @@ describe('MembershipsPage useEffect Dependencies', () => {
       expect(fetchCallCount).toBeGreaterThan(0);
     });
 
-    // Record fetch count after initial load
-    const initialFetchCount = fetchCallCount;
+    const sleep = (ms: number) =>
+      new Promise((resolve) => setTimeout(resolve, ms));
 
-    // Wait a bit more to ensure no additional calls
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    // An infinite loop never settles. Wait for the fetch count to stop
+    // changing (absolute counts vary with CI speed and render batching).
+    await waitFor(
+      async () => {
+        const before = fetchCallCount;
+        await sleep(100);
+        expect(fetchCallCount).toBe(before);
+      },
+      { timeout: 3000 }
+    );
 
-    // Should not have excessive calls (proving no infinite loop)
-    // Initial load makes 3 calls (/api/brands, /api/user/memberships, /api/benefits)
-    // React testing may cause some re-renders, but should be reasonable
-    expect(fetchCallCount).toBeLessThan(30); // Much better than the previous infinite loop
+    // Once settled, no further fetches should happen.
+    const settledCount = fetchCallCount;
+    await sleep(300);
+    expect(fetchCallCount).toBe(settledCount);
 
     unmount();
   });
