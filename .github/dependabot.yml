@@ -93,6 +93,11 @@ updates:
       day: 'friday'
       time: '12:30'
       timezone: 'Asia/Jerusalem'
+    # Group all action updates into a single PR
+    groups:
+      github-actions:
+        patterns:
+          - '*'
     labels:
       - 'github-actions'
       - 'dependencies'
