@@ -68,7 +68,7 @@
     "pre-ci": "npm ci && npm run prisma:generate"
   },
   "dependencies": {
-    "@clerk/localizations": "^4.29.2",
+    "@clerk/localizations": "^4.29.5",
     "@clerk/nextjs": "^7.15.0",
     "@headlessui/react": "^2.2.8",
     "@heroicons/react": "^2.2.0",
@@ -134,7 +134,11 @@
     "tmp": "^0.2.4",
     "external-editor": "^3.1.0",
     "inflight": "npm:lru-cache@^10.0.0",
-    "glob": "^14.0.2",
+    "glob": {
+      ".": "^14.0.2",
+      "minimatch": "^11.0.10"
+    },
+    "effect": "^3.22.6",
     "postcss": "^8.5.18",
     "sharp": "^0.35.5",
     "fast-uri": "^3.1.9",

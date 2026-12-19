@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 /* eslint-disable @typescript-eslint/no-unused-vars */
 import React from 'react';
-import { render, waitFor } from '../../utils/test-helpers';
+import { render, waitFor, screen, act } from '../../utils/test-helpers';
 import MembershipsPage from '@/app/memberships/page';
 
 // Mock next/navigation
@@ -115,16 +115,24 @@ describe('MembershipsPage useEffect Dependencies', () => {
       expect(fetchCallCount).toBeGreaterThan(0);
     });
 
-    // Record fetch count after initial load
-    const initialFetchCount = fetchCallCount;
+    const sleep = (ms: number) =>
+      new Promise((resolve) => setTimeout(resolve, ms));
 
-    // Wait a bit more to ensure no additional calls
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    // An infinite loop never settles. Wait for the fetch count to stop
+    // changing (absolute counts vary with CI speed and render batching).
+    await waitFor(
+      async () => {
+        const before = fetchCallCount;
+        await sleep(100);
+        expect(fetchCallCount).toBe(before);
+      },
+      { timeout: 3000 }
+    );
 
-    // Should not have excessive calls (proving no infinite loop)
-    // Initial load makes 3 calls (/api/brands, /api/user/memberships, /api/benefits)
-    // React testing may cause some re-renders, but should be reasonable
-    expect(fetchCallCount).toBeLessThan(30); // Much better than the previous infinite loop
+    // Once settled, no further fetches should happen.
+    const settledCount = fetchCallCount;
+    await sleep(300);
+    expect(fetchCallCount).toBe(settledCount);
 
     unmount();
   });
@@ -239,6 +247,79 @@ describe('MembershipsPage useEffect Dependencies', () => {
     expect(finalFetchCount).toBeLessThan(10); // Should be just the initial failed attempts
 
     consoleSpy.mockRestore();
+    unmount();
+  });
+
+  it('should not let a stale load overwrite data after an account switch', async () => {
+    let resolveFirstBrands: (value: unknown) => void = () => {};
+    const firstBrands = new Promise((resolve) => {
+      resolveFirstBrands = resolve;
+    });
+    let brandsCalls = 0;
+
+    (global.fetch as jest.Mock).mockImplementation((...args) => {
+      const url = args[0];
+      if (url.includes('/api/brands')) {
+        brandsCalls++;
+        if (brandsCalls === 1) return firstBrands;
+        return Promise.resolve({
+          ok: true,
+          json: async () => [
+            {
+              id: 'brand-b',
+              name: 'Brand B',
+              logoUrl: 'https://example.com/b.png',
+              category: 'food',
+              description: 'Second account brand',
+            },
+          ],
+        });
+      }
+      if (url.includes('/api/user/memberships')) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ memberships: [] }),
+        });
+      }
+      return Promise.resolve({
+        ok: true,
+        json: async () => ({ benefits: [] }),
+      });
+    });
+
+    const { rerender, unmount } = render(<MembershipsPage />);
+    await waitFor(() => expect(brandsCalls).toBe(1));
+
+    // Switch account while the first load is still in flight.
+    const { useUser } = require('@clerk/nextjs');
+    useUser.mockReturnValue({
+      user: { id: 'user_second', fullName: 'Second User' },
+      isLoaded: true,
+      isSignedIn: true,
+    });
+    rerender(<MembershipsPage />);
+
+    // The second account's load completes first.
+    expect(await screen.findByText('Brand B')).toBeTruthy();
+
+    // Now the stale first load resolves; it must not replace Brand B.
+    await act(async () => {
+      resolveFirstBrands({
+        ok: true,
+        json: async () => [
+          {
+            id: 'brand-a',
+            name: 'Brand A',
+            logoUrl: 'https://example.com/a.png',
+            category: 'food',
+            description: 'First account brand',
+          },
+        ],
+      });
+    });
+
+    expect(screen.queryByText('Brand A')).toBeNull();
+    expect(screen.getByText('Brand B')).toBeTruthy();
     unmount();
   });
 });
