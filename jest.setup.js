@@ -19,17 +19,20 @@ jest.mock('next-intl', () => ({
 jest.mock('@/contexts/LanguageContext', () => {
   const React = require('react');
   const { translations } = require('@/lib/translations');
+  // Stable reference: a fresh `t` per render retriggers effects that list
+  // `t` as a dependency (e.g. memberships page fetch) in an endless loop.
+  const t = (key) => {
+    // Default to Hebrew to satisfy most tests
+    const he = translations.he?.[key];
+    // Some tests expect English strings explicitly
+    if (key === 'markAsUsed' || key === 'unmarkAsUsed') {
+      return translations.en?.[key] || he || key;
+    }
+    return he || translations.en?.[key] || key;
+  };
   return {
     useLanguage: () => ({
-      t: (key) => {
-        // Default to Hebrew to satisfy most tests
-        const he = translations.he?.[key];
-        // Some tests expect English strings explicitly
-        if (key === 'markAsUsed' || key === 'unmarkAsUsed') {
-          return translations.en?.[key] || he || key;
-        }
-        return he || translations.en?.[key] || key;
-      },
+      t,
       language: 'he',
       setLanguage: jest.fn(),
       dir: 'rtl',
