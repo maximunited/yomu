@@ -49,6 +49,7 @@ interface Brand {
 
 export default function MembershipsPage() {
   const { user, isLoaded, isSignedIn } = useUser();
+  const userId = user?.id;
   const { t, language } = useLanguage();
   const router = useRouter();
   const [customMembership, setCustomMembership] = useState({
@@ -76,13 +77,27 @@ export default function MembershipsPage() {
 
   // Load available brands from database
   useEffect(() => {
+    // Invalidate this run on cleanup (account switch, language change,
+    // unmount) so a slow earlier load cannot overwrite newer state.
+    let active = true;
     const loadData = async () => {
       setIsLoading(true);
       try {
         // Load brands
         const brandsResponse = await fetch('/api/brands');
+        if (!brandsResponse.ok) {
+          // Don't leave a previous account's memberships editable when
+          // the catalog fails to load after an account switch.
+          if (active) {
+            setAvailableBrands([]);
+            setMemberships([]);
+            setOriginalMemberships([]);
+          }
+          return;
+        }
         if (brandsResponse.ok) {
           const brands = await brandsResponse.json();
+          if (!active) return;
           setAvailableBrands(brands);
 
           // Load user's existing memberships
@@ -92,10 +107,18 @@ export default function MembershipsPage() {
             isActive: boolean;
             remindEnabled?: boolean;
           }> = [];
-          if (userMembershipsResponse.ok) {
-            const userData = await userMembershipsResponse.json();
-            userMemberships = userData.memberships || [];
+          if (!userMembershipsResponse.ok) {
+            // Active state is unknown; showing a stale or all-inactive
+            // list risks overwriting the current account's memberships.
+            if (active) {
+              setMemberships([]);
+              setOriginalMemberships([]);
+            }
+            return;
           }
+          const userData = await userMembershipsResponse.json();
+          if (!active) return;
+          userMemberships = userData.memberships || [];
 
           // Create a set of active brand IDs for quick lookup
           const activeBrandIds = new Set(userMemberships.map((m) => m.brandId));
@@ -182,6 +205,7 @@ export default function MembershipsPage() {
             return membership;
           });
 
+          if (!active) return;
           setMemberships(brandMemberships);
           setOriginalMemberships(brandMemberships); // Initialize original memberships
         }
@@ -380,17 +404,22 @@ export default function MembershipsPage() {
             cost: null,
           },
         ];
+        if (!active) return;
         setMemberships(fallbackMemberships);
         setOriginalMemberships(fallbackMemberships); // Use the same fallback data
       } finally {
-        setIsLoading(false);
+        if (active) setIsLoading(false);
       }
     };
 
     if (isSignedIn) {
       loadData();
     }
-  }, [isSignedIn, t]);
+
+    return () => {
+      active = false;
+    };
+  }, [isSignedIn, userId, t]);
 
   // Note: Do not early-return before all hooks are called. Authentication gates are placed later.
 
