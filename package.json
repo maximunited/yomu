@@ -88,13 +88,13 @@
     "web-push": "^4.0.0"
   },
   "devDependencies": {
-    "@clerk/testing": "^2.3.19",
+    "@clerk/testing": "^2.3.20",
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.0.2",
     "@eslint/compat": "^2.1.1",
     "@eslint/eslintrc": "^3.3.7",
     "@eslint/js": "^9.39.4",
-    "@next/eslint-plugin-next": "^16.5.1",
+    "@next/eslint-plugin-next": "^16.5.2",
     "@playwright/test": "^1.66.0",
     "@tailwindcss/postcss": "^4.3.5",
     "@testing-library/jest-dom": "^8.0.0",
