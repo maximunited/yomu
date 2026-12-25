@@ -3,19 +3,25 @@ const {
   disconnectPrisma,
 } = require('../../scripts/prisma-client');
 
-const prisma = createPrismaClient();
+const db = createPrismaClient();
 
 async function simpleTest() {
   try {
     console.log('Testing Prisma connection...');
 
-    const userCount = await prisma.user.count();
+    const userCount = (
+      await db.orm.public.User.aggregate((row) => ({ total: row.count() }))
+    ).total;
     console.log(`Users in database: ${userCount}`);
 
-    const benefitCount = await prisma.benefit.count();
+    const benefitCount = (
+      await db.orm.public.Benefit.aggregate((row) => ({ total: row.count() }))
+    ).total;
     console.log(`Benefits in database: ${benefitCount}`);
 
-    const brandCount = await prisma.brand.count();
+    const brandCount = (
+      await db.orm.public.Brand.aggregate((row) => ({ total: row.count() }))
+    ).total;
     console.log(`Brands in database: ${brandCount}`);
   } catch (error) {
     console.error('Error:', error);

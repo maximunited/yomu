@@ -1,31 +1,27 @@
 const { createPrismaClient, disconnectPrisma } = require('./prisma-client');
 
-const prisma = createPrismaClient();
+const db = createPrismaClient();
 
 async function checkDatabase() {
   try {
     console.log('=== Checking Database Contents ===');
 
     // Check users
-    const users = await prisma.user.findMany();
+    const users = await db.orm.public.User.all();
     console.log(`\nUsers (${users.length}):`);
     users.forEach((user) => {
       console.log(`- ${user.name} (${user.email}) - DOB: ${user.dateOfBirth}`);
     });
 
     // Check brands
-    const brands = await prisma.brand.findMany();
+    const brands = await db.orm.public.Brand.all();
     console.log(`\nBrands (${brands.length}):`);
     brands.forEach((brand) => {
       console.log(`- ${brand.name} (${brand.category})`);
     });
 
     // Check benefits
-    const benefits = await prisma.benefit.findMany({
-      include: {
-        brand: true,
-      },
-    });
+    const benefits = await db.orm.public.Benefit.include('brand').all();
     console.log(`\nBenefits (${benefits.length}):`);
     benefits.forEach((benefit) => {
       console.log(
@@ -36,12 +32,9 @@ async function checkDatabase() {
     });
 
     // Check user memberships
-    const memberships = await prisma.userMembership.findMany({
-      include: {
-        user: true,
-        brand: true,
-      },
-    });
+    const memberships = await db.orm.public.UserMembership.include('user')
+      .include('brand')
+      .all();
     console.log(`\nUser Memberships (${memberships.length}):`);
     memberships.forEach((membership) => {
       console.log(
@@ -75,15 +68,12 @@ async function checkDatabase() {
       }
 
       // Get user's active memberships
-      const userMemberships = await prisma.userMembership.findMany({
-        where: {
-          userId: user.id,
-          isActive: true,
-        },
-        include: {
-          brand: true,
-        },
-      });
+      const userMemberships = await db.orm.public.UserMembership.where({
+        userId: user.id,
+        isActive: true,
+      })
+        .include('brand')
+        .all();
 
       console.log(`\nUser has ${userMemberships.length} active memberships`);
 

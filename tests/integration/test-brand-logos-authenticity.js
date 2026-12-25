@@ -7,15 +7,17 @@ const {
   disconnectPrisma,
 } = require('../../scripts/prisma-client');
 
-const prisma = createPrismaClient();
+const db = createPrismaClient();
 
 describe('Brand logos authenticity validation', () => {
   let brands = [];
 
   beforeAll(async () => {
-    brands = await prisma.brand.findMany({
-      select: { name: true, logoUrl: true, website: true },
-    });
+    brands = await db.orm.public.Brand.select(
+      'name',
+      'logoUrl',
+      'website'
+    ).all();
   });
 
   afterAll(async () => {

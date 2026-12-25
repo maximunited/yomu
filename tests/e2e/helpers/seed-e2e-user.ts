@@ -29,42 +29,43 @@ export async function seedE2EUserWithDOB(
     input.dateOfBirth ?? dateOfBirthDaysFromToday(GOLDEN_PATH_DOB_OFFSET_DAYS);
   const name = input.name ?? 'E2E Test User';
 
-  const prisma = getE2EPrisma();
+  const db = getE2EPrisma();
 
   try {
-    const byClerk = await prisma.user.findUnique({ where: { clerkId } });
+    const byClerk = await db.orm.public.User.where({ clerkId }).first();
     if (byClerk) {
-      const user = await prisma.user.update({
-        where: { id: byClerk.id },
-        data: { email, name, dateOfBirth },
-      });
-      if (!user.dateOfBirth) {
+      const user = await db.orm.public.User.where({
+        id: byClerk.id,
+      }).updateFirst({ email, name, dateOfBirth });
+      if (!user?.dateOfBirth) {
         throw new Error('Prisma user update left dateOfBirth null');
       }
       return { id: user.id, dateOfBirth: user.dateOfBirth };
     }
 
-    const byEmail = await prisma.user.findUnique({ where: { email } });
+    const byEmail = await db.orm.public.User.where({ email }).first();
     if (byEmail) {
       if (byEmail.clerkId && byEmail.clerkId !== clerkId) {
         throw new Error(
           `Email ${email} is already linked to a different Clerk account`
         );
       }
-      const user = await prisma.user.update({
-        where: { id: byEmail.id },
-        data: { clerkId, name, dateOfBirth },
-      });
-      if (!user.dateOfBirth) {
+      const user = await db.orm.public.User.where({
+        id: byEmail.id,
+      }).updateFirst({ clerkId, name, dateOfBirth });
+      if (!user?.dateOfBirth) {
         throw new Error('Prisma user update left dateOfBirth null');
       }
       return { id: user.id, dateOfBirth: user.dateOfBirth };
     }
 
-    const user = await prisma.user.create({
-      data: { clerkId, email, name, dateOfBirth },
+    const user = await db.orm.public.User.create({
+      clerkId,
+      email,
+      name,
+      dateOfBirth,
     });
-    if (!user.dateOfBirth) {
+    if (!user?.dateOfBirth) {
       throw new Error('Prisma user create left dateOfBirth null');
     }
     return { id: user.id, dateOfBirth: user.dateOfBirth };

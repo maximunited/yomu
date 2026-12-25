@@ -3,7 +3,7 @@ const {
   disconnectPrisma,
 } = require('../../scripts/prisma-client');
 
-const prisma = createPrismaClient();
+const db = createPrismaClient();
 
 async function testMembershipsApi() {
   try {
@@ -12,22 +12,15 @@ async function testMembershipsApi() {
     // 1. Test brands API structure
     console.log('1️⃣ Testing brands API response structure:');
 
-    const brands = await prisma.brand.findMany({
-      where: { isActive: true },
-      include: {
-        partnershipsFrom: {
-          include: {
-            brandB: true,
-          },
-        },
-        partnershipsTo: {
-          include: {
-            brandA: true,
-          },
-        },
-      },
-      orderBy: { name: 'asc' },
-    });
+    const brands = await db.orm.public.Brand.where({ isActive: true })
+      .include('partnershipsFrom', (partnershipsFrom) =>
+        partnershipsFrom.include('brandB')
+      )
+      .include('partnershipsTo', (partnershipsTo) =>
+        partnershipsTo.include('brandA')
+      )
+      .orderBy((row) => row.name.asc())
+      .all();
 
     console.log(`Found ${brands.length} brands`);
 
@@ -73,22 +66,19 @@ async function testMembershipsApi() {
     // 2. Test user memberships
     console.log('\n2️⃣ Testing user memberships:');
 
-    const testUser = await prisma.user.findFirst();
+    const testUser = await db.orm.public.User.first();
     if (!testUser) {
       console.log('❌ No test user found');
       return;
     }
 
-    const userMemberships = await prisma.userMembership.findMany({
-      where: {
-        userId: testUser.id,
-        isActive: true,
-        brandId: { not: null },
-      },
-      include: {
-        brand: true,
-      },
-    });
+    const userMemberships = await db.orm.public.UserMembership.where({
+      userId: testUser.id,
+      isActive: true,
+    })
+      .where((row) => row.brandId.isNotNull())
+      .include('brand')
+      .all();
 
     console.log(
       `User ${testUser.name} has ${userMemberships.length} active memberships:`

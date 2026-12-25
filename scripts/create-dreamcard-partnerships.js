@@ -1,28 +1,28 @@
-const { PrismaClient } = require('@prisma/client');
+const { or } = require('@prisma/orm-postgres/orm-client');
+const { createPrismaClient, disconnectPrisma } = require('./prisma-client');
 
-const prisma = new PrismaClient();
+const db = createPrismaClient();
 
 async function createDreamCardPartnerships() {
   try {
     console.log('=== Creating DREAM CARD Brand Partnerships ===');
 
     // Get all DREAM CARD brands with corrected names
-    const dreamCardBrands = await prisma.brand.findMany({
-      where: {
-        OR: [
-          { name: 'Terminal X' },
-          { name: 'Billabong' },
-          { name: 'Laline' },
-          { name: "The Children's Place" },
-          { name: 'Aerie' },
-          { name: 'American Eagle' },
-          { name: 'Mango' },
-          { name: 'Fox Home' },
-          { name: 'Fox' },
-        ],
-      },
-      select: { id: true, name: true },
-    });
+    const dreamCardBrands = await db.orm.public.Brand.where((row) =>
+      or(
+        row.name.eq('Terminal X'),
+        row.name.eq('Billabong'),
+        row.name.eq('Laline'),
+        row.name.eq("The Children's Place"),
+        row.name.eq('Aerie'),
+        row.name.eq('American Eagle'),
+        row.name.eq('Mango'),
+        row.name.eq('Fox Home'),
+        row.name.eq('Fox')
+      )
+    )
+      .select('id', 'name')
+      .all();
 
     console.log(`Found ${dreamCardBrands.length} DREAM CARD brands:`);
     dreamCardBrands.forEach((b) => console.log(`- ${b.name}`));
@@ -35,14 +35,12 @@ async function createDreamCardPartnerships() {
     }
 
     // Clear existing partnerships for DREAM CARD brands
-    await prisma.brandPartnership.deleteMany({
-      where: {
-        OR: [
-          { brandAId: { in: dreamCardBrands.map((b) => b.id) } },
-          { brandBId: { in: dreamCardBrands.map((b) => b.id) } },
-        ],
-      },
-    });
+    await db.orm.public.BrandPartnership.where((row) =>
+      or(
+        row.brandAId.in(dreamCardBrands.map((b) => b.id)),
+        row.brandBId.in(dreamCardBrands.map((b) => b.id))
+      )
+    ).deleteAndCount();
     console.log('✓ Cleared existing DREAM CARD partnerships');
 
     // Create partnerships between all DREAM CARD brands
@@ -53,11 +51,9 @@ async function createDreamCardPartnerships() {
         const brandA = dreamCardBrands[i];
         const brandB = dreamCardBrands[j];
 
-        await prisma.brandPartnership.create({
-          data: {
-            brandAId: brandA.id,
-            brandBId: brandB.id,
-          },
+        await db.orm.public.BrandPartnership.create({
+          brandAId: brandA.id,
+          brandBId: brandB.id,
         });
 
         console.log(`✓ Created partnership: ${brandA.name} <-> ${brandB.name}`);
@@ -72,12 +68,16 @@ async function createDreamCardPartnerships() {
     );
 
     // Verify partnerships
-    const totalPartnerships = await prisma.brandPartnership.count();
+    const totalPartnerships = (
+      await db.orm.public.BrandPartnership.aggregate((row) => ({
+        total: row.count(),
+      }))
+    ).total;
     console.log(`📈 Total partnerships in database: ${totalPartnerships}`);
   } catch (error) {
     console.error('❌ Error creating partnerships:', error);
   } finally {
-    await prisma.$disconnect();
+    await disconnectPrisma();
   }
 }
 

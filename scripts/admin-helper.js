@@ -2,7 +2,7 @@ const { createPrismaClient, disconnectPrisma } = require('./prisma-client');
 const fs = require('fs');
 const path = require('path');
 
-const prisma = createPrismaClient();
+const db = createPrismaClient();
 
 // Helper function to import brands from JSON file
 async function importBrandsFromJson(filePath) {
@@ -11,18 +11,16 @@ async function importBrandsFromJson(filePath) {
     console.log(`Importing ${data.length} brands...`);
 
     for (const brand of data) {
-      await prisma.brand.create({
-        data: {
-          name: brand.name,
-          logoUrl: brand.logoUrl,
-          website: brand.website,
-          description: brand.description,
-          category: brand.category,
-          actionUrl: brand.actionUrl,
-          actionType: brand.actionType,
-          actionLabel: brand.actionLabel,
-          isActive: brand.isActive ?? true,
-        },
+      await db.orm.public.Brand.create({
+        name: brand.name,
+        logoUrl: brand.logoUrl,
+        website: brand.website,
+        description: brand.description,
+        category: brand.category,
+        actionUrl: brand.actionUrl,
+        actionType: brand.actionType,
+        actionLabel: brand.actionLabel,
+        isActive: brand.isActive ?? true,
       });
       console.log(`✓ Created brand: ${brand.name}`);
     }
@@ -41,9 +39,9 @@ async function importBenefitsFromJson(filePath) {
 
     for (const benefit of data) {
       // First, find the brand by name
-      const brand = await prisma.brand.findFirst({
-        where: { name: benefit.brandName },
-      });
+      const brand = await db.orm.public.Brand.where({
+        name: benefit.brandName,
+      }).first();
 
       if (!brand) {
         console.log(
@@ -52,21 +50,19 @@ async function importBenefitsFromJson(filePath) {
         continue;
       }
 
-      await prisma.benefit.create({
-        data: {
-          brandId: brand.id,
-          title: benefit.title,
-          description: benefit.description,
-          termsAndConditions: benefit.termsAndConditions,
-          redemptionMethod: benefit.redemptionMethod,
-          promoCode: benefit.promoCode,
-          url: benefit.url,
-          termsUrl: benefit.termsUrl ?? null,
-          validityType: benefit.validityType,
-          validityDuration: benefit.validityDuration,
-          isFree: benefit.isFree ?? true,
-          isActive: benefit.isActive ?? true,
-        },
+      await db.orm.public.Benefit.create({
+        brandId: brand.id,
+        title: benefit.title,
+        description: benefit.description,
+        termsAndConditions: benefit.termsAndConditions,
+        redemptionMethod: benefit.redemptionMethod,
+        promoCode: benefit.promoCode,
+        url: benefit.url,
+        termsUrl: benefit.termsUrl ?? null,
+        validityType: benefit.validityType,
+        validityDuration: benefit.validityDuration,
+        isFree: benefit.isFree ?? true,
+        isActive: benefit.isActive ?? true,
       });
       console.log(
         `✓ Created benefit: ${benefit.title} for ${benefit.brandName}`
@@ -82,11 +78,7 @@ async function importBenefitsFromJson(filePath) {
 // Helper function to export all brands to JSON
 async function exportBrandsToJson(filePath) {
   try {
-    const brands = await prisma.brand.findMany({
-      include: {
-        benefits: true,
-      },
-    });
+    const brands = await db.orm.public.Brand.include('benefits').all();
 
     fs.writeFileSync(filePath, JSON.stringify(brands, null, 2));
     console.log(`✓ Exported ${brands.length} brands to ${filePath}`);
@@ -98,11 +90,7 @@ async function exportBrandsToJson(filePath) {
 // Helper function to export all benefits to JSON
 async function exportBenefitsToJson(filePath) {
   try {
-    const benefits = await prisma.benefit.findMany({
-      include: {
-        brand: true,
-      },
-    });
+    const benefits = await db.orm.public.Benefit.include('brand').all();
 
     fs.writeFileSync(filePath, JSON.stringify(benefits, null, 2));
     console.log(`✓ Exported ${benefits.length} benefits to ${filePath}`);
@@ -114,13 +102,9 @@ async function exportBenefitsToJson(filePath) {
 // Helper function to list all brands
 async function listBrands() {
   try {
-    const brands = await prisma.brand.findMany({
-      include: {
-        _count: {
-          select: { benefits: true },
-        },
-      },
-    });
+    const brands = await db.orm.public.Brand.include('benefits', (benefits) =>
+      benefits.count()
+    ).all();
 
     console.log('\n📋 Brands:');
     console.log('─'.repeat(80));
@@ -128,7 +112,7 @@ async function listBrands() {
       console.log(
         `${brand.id} | ${brand.name} | ${brand.category} | ${
           brand.isActive ? '✅' : '❌'
-        } | ${brand._count.benefits} benefits`
+        } | ${brand.benefits} benefits`
       );
     });
   } catch (error) {
@@ -139,11 +123,7 @@ async function listBrands() {
 // Helper function to list all benefits
 async function listBenefits() {
   try {
-    const benefits = await prisma.benefit.findMany({
-      include: {
-        brand: true,
-      },
-    });
+    const benefits = await db.orm.public.Benefit.include('brand').all();
 
     console.log('\n🎁 Benefits:');
     console.log('─'.repeat(80));
@@ -162,19 +142,16 @@ async function listBenefits() {
 // Helper function to toggle brand status
 async function toggleBrandStatus(brandId) {
   try {
-    const brand = await prisma.brand.findUnique({
-      where: { id: brandId },
-    });
+    const brand = await db.orm.public.Brand.where({ id: brandId }).first();
 
     if (!brand) {
       console.log('❌ Brand not found');
       return;
     }
 
-    const updatedBrand = await prisma.brand.update({
-      where: { id: brandId },
-      data: { isActive: !brand.isActive },
-    });
+    const updatedBrand = await db.orm.public.Brand.where({
+      id: brandId,
+    }).updateFirst({ isActive: !brand.isActive });
 
     console.log(
       `✓ ${updatedBrand.name} is now ${
@@ -189,19 +166,18 @@ async function toggleBrandStatus(brandId) {
 // Helper function to toggle benefit status
 async function toggleBenefitStatus(benefitId) {
   try {
-    const benefit = await prisma.benefit.findUnique({
-      where: { id: benefitId },
-    });
+    const benefit = await db.orm.public.Benefit.where({
+      id: benefitId,
+    }).first();
 
     if (!benefit) {
       console.log('❌ Benefit not found');
       return;
     }
 
-    const updatedBenefit = await prisma.benefit.update({
-      where: { id: benefitId },
-      data: { isActive: !benefit.isActive },
-    });
+    const updatedBenefit = await db.orm.public.Benefit.where({
+      id: benefitId,
+    }).updateFirst({ isActive: !benefit.isActive });
 
     console.log(
       `✓ ${updatedBenefit.title} is now ${

@@ -1,6 +1,6 @@
-const { PrismaClient } = require('@prisma/client');
+const { createPrismaClient, disconnectPrisma } = require('./prisma-client');
 
-const prisma = new PrismaClient();
+const db = createPrismaClient();
 
 // New validity types mapping
 const validityTypeMapping = {
@@ -159,22 +159,19 @@ async function updateValidityTypes() {
 
     // Update each benefit with the new validity type
     for (const benefitData of updatedBenefits) {
-      const brand = await prisma.brand.findFirst({
-        where: { name: benefitData.brandName },
-      });
+      const brand = await db.orm.public.Brand.where({
+        name: benefitData.brandName,
+      }).first();
 
       if (brand) {
-        const benefit = await prisma.benefit.findFirst({
-          where: { brandId: brand.id },
-        });
+        const benefit = await db.orm.public.Benefit.where({
+          brandId: brand.id,
+        }).first();
 
         if (benefit) {
-          await prisma.benefit.update({
-            where: { id: benefit.id },
-            data: {
-              validityType: benefitData.validityType,
-              validityDuration: benefitData.validityDuration,
-            },
+          await db.orm.public.Benefit.where({ id: benefit.id }).updateFirst({
+            validityType: benefitData.validityType,
+            validityDuration: benefitData.validityDuration,
           });
           console.log(
             `✓ Updated ${benefitData.brandName}: ${benefit.validityType} -> ${benefitData.validityType}`
@@ -190,9 +187,7 @@ async function updateValidityTypes() {
     console.log('\nValidity types updated successfully!');
 
     // Show summary
-    const benefits = await prisma.benefit.findMany({
-      include: { brand: true },
-    });
+    const benefits = await db.orm.public.Benefit.include('brand').all();
 
     console.log('\nUpdated benefits:');
     benefits.forEach((b) => {
@@ -203,7 +198,7 @@ async function updateValidityTypes() {
   } catch (error) {
     console.error('Error updating validity types:', error);
   } finally {
-    await prisma.$disconnect();
+    await disconnectPrisma();
   }
 }
 
