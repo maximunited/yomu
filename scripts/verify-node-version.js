@@ -61,7 +61,8 @@ function compareVersions(current, required) {
 // Supports the forms used in package.json engines: `^x.y.z` and `>=x.y.z`,
 // joined with `||`.
 function satisfiesRequirement(current, requirement) {
-  const version = current.split('-')[0];
+  // Like npm's engines check: prereleases count, but sort below their release.
+  const [version, prerelease] = current.split('-');
 
   return requirement.split('||').some((range) => {
     const match = range.trim().match(/^(\^|>=)\s*(\d+\.\d+\.\d+)$/);
@@ -70,9 +71,9 @@ function satisfiesRequirement(current, requirement) {
     }
     const [, operator, minimum] = match;
     const sameMajor = version.split('.')[0] === minimum.split('.')[0];
-    return (
-      compareVersions(version, minimum) >= 0 && (operator === '>=' || sameMajor)
-    );
+    const comparison = compareVersions(version, minimum);
+    const highEnough = prerelease ? comparison > 0 : comparison >= 0;
+    return highEnough && (operator === '>=' || sameMajor);
   });
 }
 

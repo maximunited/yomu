@@ -4,9 +4,6 @@
 
 default_install_hook_types: [pre-commit, commit-msg, pre-push]
 
-# Emitted by `prisma contract emit`; hooks must not rewrite it
-exclude: ^src/prisma/contract\.(json|d\.ts)$
-
 repos:
   # General file cleanup and formatting
   - repo: https://github.com/pre-commit/pre-commit-hooks
@@ -17,7 +14,8 @@ repos:
         exclude: '\.min\.(js|css)$'
       - id: end-of-file-fixer
         name: Fix end of files
-        exclude: '\.min\.(js|css)$'
+        # contract.*: emitted by `prisma contract emit` without a final newline
+        exclude: '(\.min\.(js|css)|^src/prisma/contract\.(json|d\.ts))$'
       - id: check-yaml
         name: Check YAML syntax
       - id: check-json
