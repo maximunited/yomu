@@ -6,7 +6,7 @@ This document contains important development guidelines and lessons learned for 
 
 1. **Install dependencies**: `npm install`
 2. **Set up environment**: Copy `.env.example` to `.env.local` and configure
-3. **Initialize database**: `npx prisma7 db push && npm run db:seed`
+3. **Initialize database**: `npm run db:migrate && npm run db:seed`
 4. **Start development**: `npm run dev`
 
 ## Code Quality Standards
@@ -162,8 +162,8 @@ npm run dev
 #### 2. TypeScript errors after dependency updates
 
 ```bash
-# Regenerate types
-npx prisma7 generate
+# Re-emit the Prisma contract and types
+npm run prisma:contract
 npm run build
 ```
 
@@ -171,8 +171,8 @@ npm run build
 
 ```bash
 # Reset database (development only)
-rm prisma/dev.db
-npx prisma7 db push
+dropdb yomu && createdb yomu
+npm run db:migrate
 npm run db:seed
 ```
 
@@ -210,7 +210,7 @@ npm test
 
 ```bash
 # Production deployment
-npx prisma7 migrate deploy
+npm run db:migrate
 ```
 
 #### 3. Assets not loading

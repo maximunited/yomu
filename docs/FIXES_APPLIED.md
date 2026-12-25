@@ -74,8 +74,7 @@ This document outlines the comprehensive fixes applied to resolve database confi
 ```bash
 vercel link
 vercel env pull .env
-npx prisma generate
-npx prisma db push
+npm run db:migrate
 npm run db:seed
 npm run dev
 # Access at http://localhost:3000
@@ -88,8 +87,7 @@ npm run dev
 # Linux: sudo apt install postgresql
 # Windows: Download from postgresql.org
 
-npx prisma generate
-npx prisma db push
+npm run db:migrate
 npm run db:seed
 npm run dev
 # Access at http://localhost:3000
@@ -145,8 +143,7 @@ For new developers joining the project:
    ```bash
    # Install PostgreSQL (see QUICKSTART.md)
    # Update .env with PostgreSQL URL
-   npx prisma generate
-   npx prisma db push
+   npm run db:migrate
    npm run db:seed
    ```
 
@@ -154,8 +151,7 @@ For new developers joining the project:
    ```bash
    vercel link
    vercel env pull .env
-   npx prisma generate
-   npx prisma db push
+   npm run db:migrate
    npm run db:seed
    ```
 

@@ -142,8 +142,7 @@ YomU (יום-You) is a mobile-first web application that aggregates and displays
    **Option B: Manual PostgreSQL Setup**
    ```bash
    # Install PostgreSQL first (see CLAUDE.md for instructions)
-   npx prisma7 generate
-   npx prisma7 db push
+   npm run db:migrate
    npm run db:seed
    npm run dev
    ```
@@ -154,8 +153,7 @@ YomU (יום-You) is a mobile-first web application that aggregates and displays
    npm i -g vercel
    vercel link
    vercel env pull .env
-   npx prisma7 generate
-   npx prisma7 db push
+   npm run db:migrate
    npm run db:seed
    npm run dev
    ```
@@ -330,7 +328,7 @@ npm run test:partnerships
 ### Backend
 
 - **Node.js 22+**: JavaScript runtime
-- **Prisma 7**: Next-generation ORM with PostgreSQL driver adapter
+- **Prisma 8**: Type-safe ORM for PostgreSQL (see `docs/PRISMA.md`)
 - **PostgreSQL 16**: Production-ready relational database
 - **bcryptjs**: Password hashing
 
@@ -341,7 +339,7 @@ npm run test:partnerships
 - **Prisma Migrations**: Type-safe database schema management
 - **Vercel Postgres**: Managed PostgreSQL for production deployments
 
-> **Note:** This project uses PostgreSQL exclusively. SQLite is no longer supported (migrated to PostgreSQL with Prisma 7 upgrade).
+> **Note:** This project uses PostgreSQL exclusively. SQLite is no longer supported (see `docs/DATABASE_MIGRATION.md`).
 
 ### Auth
 
@@ -457,9 +455,8 @@ npm run catalog:stale          # seasonal verified refresh queue
 ### Seed commands
 
 ```bash
-# Prisma generate + schema push (first run)
-# Note: Neon may warn about dropping legacy User.password — prefer additive ALTERs for new columns
-npx prisma7 generate && npx prisma7 db push
+# Create the tables (first run)
+npm run db:migrate
 
 # Seed everything (clears existing data)
 npm run db:seed

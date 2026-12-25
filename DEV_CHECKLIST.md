@@ -232,8 +232,7 @@ npm run build         # Rebuild
 
 **2. Database Issues**
 ```bash
-npx prisma7 generate   # Regenerate Prisma client
-npx prisma7 db push    # Sync schema
+npm run db:migrate    # Apply migrations
 npm run db:seed       # Reseed database
 ```
 
@@ -244,7 +243,7 @@ npm test -- --clearCache  # Clear Jest cache
 
 **4. Type Errors**
 ```bash
-npx prisma7 generate   # Regenerate types
+npm run prisma:contract # Re-emit Prisma types
 npm run build         # Check TypeScript compilation
 ```
 
@@ -267,19 +266,16 @@ taskkill /PID <PID> /F  # Windows
 
 ```bash
 # View database (GUI)
-npx prisma7 studio
+npx prisma studio
 
-# Regenerate Prisma client
-npx prisma7 generate
-
-# Sync schema to database (dev only)
-npx prisma7 db push
+# After editing prisma/schema.prisma
+npm run prisma:contract
 
 # Create migration
-npx prisma7 migrate dev --name add_new_field
+npx prisma migration plan --name add-new-field
 
-# Apply migrations (production)
-npx prisma7 migrate deploy
+# Apply migrations
+npm run db:migrate
 
 # Seed database
 npm run db:seed
@@ -428,7 +424,7 @@ npm run lint             # Check linting
 npm run format           # Format code
 npm run ci:quick         # Quick CI check
 npm run db:seed          # Seed database
-npx prisma7 studio        # Database GUI
+npx prisma studio        # Database GUI
 ```
 
 **Get Help:**

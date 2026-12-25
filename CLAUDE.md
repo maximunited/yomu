@@ -47,13 +47,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ### Database Operations
 
-- `npx prisma7 generate` - Generate Prisma client
-- `npx prisma7 db push` - Push schema changes to database
-- `npx prisma7 migrate deploy` - Run database migrations
-- `npx prisma7 studio` - Open Prisma Studio GUI (visual database browser)
-- `npm run prisma:contract` - Re-emit the Prisma 8 contract (`src/prisma/contract.*`); run after every `schema.prisma` change and commit the result
-- **Two Prisma versions**: `prisma7` (config `prisma7.config.ts`, client `@/lib/prisma`) owns the schema and serves all routes; `prisma` is the v8 CLI (config `prisma.config.ts`, client `@/prisma/db`). `prisma generate`/`db push`/`migrate` do not exist in v8
-- `npm run db:studio` - Alias for Prisma Studio
+- `npm run db:migrate` - Apply migrations (creates all tables on an empty database)
+- `npm run prisma:contract` - Re-emit the Prisma contract (`src/prisma/contract.*`); run after every `schema.prisma` change and commit the result
+- `npx prisma migration plan --name <what-changed>` - Create a migration after re-emitting the contract
+- `npm run prisma:check` - Fail if the contract or migrations are stale (blocking in CI)
+- `npm run db:studio` - Open Prisma Studio GUI (visual database browser)
+- **Prisma 8**: `prisma generate`/`db push`/`migrate deploy` do not exist. Client: `import { db } from '@/prisma/db'`, queries via `db.orm.public.<Model>`. See `docs/PRISMA.md`
 - `npm run db:seed` - Seed database (alias for `node scripts/seed.js`)
 - `npm run audit:loyalty-urls` - Monthly HEAD/GET audit of brand/benefit URLs from seed (also scheduled via `.github/workflows/audit-loyalty-urls.yml`)
 - `npm run catalog:drift` - Seed catalog structural drift check (blocking in CI; optional `--db` vs Postgres). See `docs/CATALOG_OPS.md`
@@ -165,7 +164,7 @@ tests/
 
 - **Framework**: Next.js 15 with App Router and TypeScript
 - **Database**: PostgreSQL with Prisma ORM
-  - Migrated to PostgreSQL with Prisma 7 upgrade (commit 9427d10)
+  - Prisma 8; see `docs/PRISMA.md`
   - Local development: Use Docker Compose PostgreSQL or Vercel Postgres
   - Production: Vercel Postgres or any managed PostgreSQL service
 - **Authentication**: Clerk with Google OAuth and email/password (Hebrew-localized UI)
@@ -219,7 +218,7 @@ The dashboard (`src/app/dashboard/page.tsx`) categorizes benefits:
 - Notion [YomU Loyalty](https://app.notion.com/p/3af88c000814817b9be2eb436202815f) tracks research (Brands + Benefits DBs); sync Notion → seed → upsert
 - Soft/uncertain benefits seed `verified: false` (H&M, שילב, Shufersal, Isracard, Honigman, Brill/Gali, Jump)
 - URL audit: `npm run audit:loyalty-urls` + monthly `.github/workflows/audit-loyalty-urls.yml` (non-blocking)
-- Neon caveat: prefer additive column ALTERs; full `db push` may warn about dropping legacy `User.password`
+- Neon caveat: migrations must stay additive; a legacy `User.password` column may still exist there and is ignored
 
 ### Important Development Notes
 
@@ -303,8 +302,7 @@ vercel link
 vercel env pull .env
 
 # Setup database
-npx prisma7 generate
-npx prisma7 db push
+npm run db:migrate
 npm run db:seed
 npm run dev
 ```
@@ -374,10 +372,9 @@ If you're NOT using Docker Compose (Option 1), follow these steps:
 1. Install dependencies: `npm install`
 2. Ensure PostgreSQL is running (see Local Development Options above)
 3. Create `.env` file with the required variables above
-4. Generate Prisma client: `npx prisma7 generate`
-5. Initialize database: `npx prisma7 db push`
-6. Seed the database: `npm run db:seed`
-7. Start dev server: `npm run dev`
+4. Initialize database: `npm run db:migrate`
+5. Seed the database: `npm run db:seed`
+6. Start dev server: `npm run dev`
 
 ### Node.js Version Management
 
@@ -520,10 +517,11 @@ When creating or modifying benefits, always:
 When modifying the Prisma schema:
 
 1. Update `prisma/schema.prisma`
-2. Run `npx prisma7 generate` to update the client, and `npm run prisma:contract` to update the Prisma 8 contract
-3. Run `npx prisma7 db push` to apply changes (development)
-4. Test with `npm run test:connection`
-5. Reseed if needed: `npm run db:seed`
+2. Run `npm run prisma:contract` to re-emit the contract
+3. Run `npx prisma migration plan --name <what-changed>` and review the result
+4. Run `npm run db:migrate` to apply it, then commit schema, contract and migration together
+5. Test with `npm run test:connection`
+6. Reseed if needed: `npm run db:seed`
 
 ### Adding New Languages
 

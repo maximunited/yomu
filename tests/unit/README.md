@@ -205,13 +205,14 @@ jest.mock("next-auth/react", () => ({
 ### Database Mocks
 
 ```typescript
-// Mock Prisma client
-jest.mock("@/lib/prisma", () => ({
-  prisma: {
-    user: { findUnique: jest.fn() },
-    benefit: { findMany: jest.fn() },
-  },
-}));
+// jest.setup.js already mocks `@/prisma/db`; configure it per test
+import { getMockDb } from '../../utils/mock-db';
+
+const { models } = getMockDb();
+models.User.first.mockResolvedValue({ id: 'u1' });
+
+// The whole query arrives as one object
+expect(models.User.first).toHaveBeenCalledWith({ where: { id: 'u1' } });
 ```
 
 ## Test Utilities

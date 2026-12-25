@@ -54,8 +54,7 @@ vercel link
 vercel env pull .env
 
 # 3. Setup database
-npx prisma7 generate
-npx prisma7 db push
+npm run db:migrate
 npm run db:seed
 
 # 4. Start dev server
@@ -117,8 +116,7 @@ cp .env.example .env
 # DATABASE_URL="postgresql://yomu:your-secure-password-here@localhost:5432/yomu"
 
 # 4. Setup database
-npx prisma7 generate
-npx prisma7 db push
+npm run db:migrate
 npm run db:seed
 
 # 5. Start dev server
@@ -158,11 +156,11 @@ Or create a new account via `/auth/signup`
 **Docker:** Run `./scripts/docker-setup.sh status` - db should be "healthy"
 **Manual:** Check PostgreSQL is running: `pg_isready`
 
-### "Prisma Client not generated"
-**Solution:** Run `npx prisma7 generate`
+### "contract.json is stale"
+**Solution:** Run `npm run prisma:contract`
 
 ### "Database schema is out of sync"
-**Solution:** Run `npx prisma7 db push`
+**Solution:** Run `npm run db:migrate`
 
 ### Port 3000 already in use
 **Docker:** Use port 3001 instead (default for dev mode)
@@ -205,7 +203,7 @@ After successful setup:
 
 ### View Database (GUI)
 ```bash
-npx prisma7 studio
+npx prisma studio
 # Opens at http://localhost:5555
 ```
 
