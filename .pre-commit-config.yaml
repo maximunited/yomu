@@ -14,7 +14,8 @@ repos:
         exclude: '\.min\.(js|css)$'
       - id: end-of-file-fixer
         name: Fix end of files
-        exclude: '\.min\.(js|css)$'
+        # contract.*: emitted by `prisma contract emit` without a final newline
+        exclude: '(\.min\.(js|css)|^src/prisma/contract\.(json|d\.ts))$'
       - id: check-yaml
         name: Check YAML syntax
       - id: check-json
