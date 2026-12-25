@@ -10,3 +10,6 @@ coverage
 *.md
 .secrets.baseline
 .wolf
+
+# Emitted by `prisma contract emit`
+src/prisma/contract.*

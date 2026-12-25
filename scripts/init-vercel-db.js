@@ -7,7 +7,7 @@ console.log('🔄 Initializing Vercel Postgres database...');
 
 try {
   // Run prisma db push with the DATABASE_URL from .env.local
-  execSync('npx prisma db push --skip-generate --accept-data-loss', {
+  execSync('npx prisma7 db push --skip-generate --accept-data-loss', {
     stdio: 'inherit',
     env: { ...process.env },
   });

@@ -19,6 +19,7 @@ export default tseslint.config(
       'test-results/**',
       'playwright/.cache/**',
       'playwright/.clerk/**',
+      'src/prisma/contract.d.ts', // emitted by `prisma contract emit`
       '.wolf/**',
       '.codegraph/**',
       '.worktrees/**',

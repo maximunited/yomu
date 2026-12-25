@@ -97,7 +97,7 @@ This migration has already been completed. This checklist is for documentation p
 - [x] Update Docker Compose to use PostgreSQL service
 - [x] Update CI/CD workflows with PostgreSQL URLs
 - [x] Update all documentation (CLAUDE.md, README.md, DOCKER.md)
-- [x] Test migrations with `npx prisma migrate deploy`
+- [x] Test migrations with `npx prisma7 migrate deploy`
 - [x] Update backup/restore scripts for PostgreSQL
 - [x] Create `.env.local.example` for developers
 - [x] Document migration in commit messages
@@ -127,12 +127,12 @@ This migration has already been completed. This checklist is for documentation p
 **Problem:** Database not created
 **Solution:**
 - Docker: `./scripts/docker-setup.sh init-db`
-- Manual: `createdb yomu` then `npx prisma db push`
+- Manual: `createdb yomu` then `npx prisma7 db push`
 
 ### "Prisma schema does not support sqlite"
 **Problem:** Old documentation or cached schema
 **Solution:**
-1. Run `npx prisma generate` to regenerate client
+1. Run `npx prisma7 generate` to regenerate client
 2. Check `prisma/schema.prisma` - should say `provider = "postgresql"`
 3. Update `DATABASE_URL` to PostgreSQL format
 

@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "engines": {
-    "node": ">=22.14.0",
+    "node": ">=22.18.0",
     "npm": ">=10.0.0"
   },
   "config": {
@@ -17,8 +17,9 @@
     "postbuild": "node scripts/conditional-db-push.js",
     "start": "next start",
     "lint": "eslint . --ext .js,.jsx,.ts,.tsx",
-    "postinstall": "prisma generate",
-    "prisma:generate": "prisma generate",
+    "postinstall": "prisma7 generate",
+    "prisma:generate": "prisma7 generate",
+    "prisma:contract": "prisma contract emit",
     "test": "jest",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage",
@@ -50,7 +51,7 @@
     "catalog:stale": "node scripts/report-stale-verified.js",
     "assets:brands": "node scripts/download-brand-logos.js",
     "prepare": "husky",
-    "db:studio": "npx prisma studio",
+    "db:studio": "prisma7 studio",
     "commit": "cz",
     "lint:commits": "commitlint --from=HEAD~20 --to=HEAD",
     "ci:test": "npm run ci:lint && npm run ci:build && npm run ci:test:unit && npm run ci:test:translations",
@@ -74,9 +75,15 @@
     "@heroicons/react": "^2.2.0",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
+    "@prisma/orm-family-sql": "^8.0.1",
+    "@prisma/orm-framework": "^8.0.1",
+    "@prisma/orm-postgres": "^8.0.1",
+    "@prisma/orm-target-postgres": "^8.0.1",
+    "@prisma/orm-toolchain": "^8.0.1",
     "@sentry/nextjs": "^11.29.0",
     "clsx": "^2.1.1",
     "date-fns": "^4.4.0",
+    "dotenv": "^18.0.10",
     "lucide-react": "^1.95.0",
     "next": "^16.5.3",
     "next-intl": "^4.17.4",
@@ -84,6 +91,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tailwind-merge": "^3.7.3",
+    "temporal-polyfill": "^1.0.9",
     "type-check": "^0.4.0",
     "web-push": "^4.0.0"
   },
@@ -96,12 +104,14 @@
     "@eslint/js": "^9.39.4",
     "@next/eslint-plugin-next": "^16.5.2",
     "@playwright/test": "^1.66.1",
+    "@prisma/prisma7": "^7.10.1",
     "@tailwindcss/postcss": "^4.3.5",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.15",
     "@types/jest": "^30.0.0",
     "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@types/web-push": "^3.6.4",
@@ -119,7 +129,7 @@
     "msw": "^3.0.13",
     "playwright": "^1.55.0",
     "prettier": "^3.10.3",
-    "prisma": "^7.10.1",
+    "prisma": "^8.0.1",
     "tailwindcss": "^4",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.77.0"
@@ -143,14 +153,18 @@
     "sharp": "^0.35.5",
     "fast-uri": "^3.1.9",
     "uuid": "^11.1.1",
-    "eslint": "$eslint"
+    "eslint": "$eslint",
+    "mysql2": "^3.26.1",
+    "tar": "^8.2.1"
   },
   "_comment_overrides": {
     "eslint": "Forces eslint 10 everywhere, bypassing eslint-plugin-react's ^9.7 peer dep until it officially supports eslint 10.",
     "postcss": "Floor above 8.5.17 for GHSA-r28c-9q8g-f849 (Next still declares 8.4.31).",
     "sharp": "Floor at 0.35.x for libvips CVEs (Next optionalDependency still ^0.34.5).",
     "fast-uri": "Floor above 3.1.3 for GHSA-v2hh-gcrm-f6hx (ajv pulls ^3.0.1).",
-    "glob": "Floor at 14.0.2+ for GHSA-3g3m-2fjr-6pw4 / minimatch GHSA-g3hv-75wg-m249 (@sentry/bundler-plugins pulls vulnerable glob)."
+    "glob": "Floor at 14.0.2+ for GHSA-3g3m-2fjr-6pw4 / minimatch GHSA-g3hv-75wg-m249 (@sentry/bundler-plugins pulls vulnerable glob).",
+    "mysql2": "Floor above 3.24.6 for the high-severity mysql2 advisory (Prisma 7 CLI pins 3.24.4). Remove with @prisma/prisma7.",
+    "tar": "Floor above 8.0.1 for the node-tar advisories (Prisma 8 CLI pulls 7.x via @prisma/compute-sdk -> @vercel/nft; no patched 7.x)."
   },
   "lint-staged": {
     "src/**/*.{js,jsx,ts,tsx}": [

@@ -1,4 +1,5 @@
-import { defineConfig, env } from 'prisma/config';
+// Prisma 7 CLI (`prisma7`): owns client generation and the database schema.
+import { defineConfig } from '@prisma/prisma7/config';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -34,7 +35,13 @@ function loadEnvFiles() {
 loadEnvFiles();
 
 export default defineConfig({
+  schema: 'prisma/schema.prisma',
+  migrations: {
+    path: 'prisma/migrations',
+  },
+  // Not env(): that throws when unset, and postinstall runs `prisma7 generate`
+  // in environments without a database (CI, Docker deps stage).
   datasource: {
-    url: env('DATABASE_URL'),
+    url: process.env.DATABASE_URL,
   },
 });
