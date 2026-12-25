@@ -28,7 +28,7 @@ function getRequiredNodeVersion() {
   try {
     const packageJsonPath = path.join(__dirname, '..', 'package.json');
     const packageJson = JSON.parse(fs.readFileSync(packageJsonPath, 'utf8'));
-    return packageJson.engines?.node || '>=22.18.0';
+    return packageJson.engines?.node || '^22.18.0 || ^24.11.0 || >=26.0.0';
   } catch (error) {
     log(`Error reading package.json: ${error.message}`, COLORS.red);
     process.exit(1);
@@ -47,15 +47,6 @@ function getNvmrcVersion() {
   }
 }
 
-function parseVersionRequirement(requirement) {
-  // Simple parsing for >= requirements
-  const match = requirement.match(/>=\s*(\d+\.\d+\.\d+)/);
-  if (match) {
-    return match[1];
-  }
-  return requirement;
-}
-
 function compareVersions(current, required) {
   const currentParts = current.split('.').map(Number);
   const requiredParts = required.split('.').map(Number);
@@ -67,12 +58,29 @@ function compareVersions(current, required) {
   return 0;
 }
 
+// Supports the forms used in package.json engines: `^x.y.z` and `>=x.y.z`,
+// joined with `||`.
+function satisfiesRequirement(current, requirement) {
+  const version = current.split('-')[0];
+
+  return requirement.split('||').some((range) => {
+    const match = range.trim().match(/^(\^|>=)\s*(\d+\.\d+\.\d+)$/);
+    if (!match) {
+      throw new Error(`Unsupported Node.js version range: ${range.trim()}`);
+    }
+    const [, operator, minimum] = match;
+    const sameMajor = version.split('.')[0] === minimum.split('.')[0];
+    return (
+      compareVersions(version, minimum) >= 0 && (operator === '>=' || sameMajor)
+    );
+  });
+}
+
 function main() {
   log('\n🔍 Node.js Version Verification\n', COLORS.blue);
 
   const currentVersion = getCurrentNodeVersion();
   const requiredVersionSpec = getRequiredNodeVersion();
-  const requiredVersion = parseVersionRequirement(requiredVersionSpec);
   const nvmrcVersion = getNvmrcVersion();
 
   log(`Current Node.js version: ${currentVersion}`, COLORS.blue);
@@ -82,9 +90,7 @@ function main() {
   }
   log(''); // Empty line
 
-  const comparison = compareVersions(currentVersion, requiredVersion);
-
-  if (comparison >= 0) {
+  if (satisfiesRequirement(currentVersion, requiredVersionSpec)) {
     log('✅ Node.js version meets requirements', COLORS.green);
 
     if (nvmrcVersion && currentVersion !== nvmrcVersion) {
@@ -100,11 +106,11 @@ function main() {
 
     process.exit(0);
   } else {
-    log(`❌ Node.js version too old!`, COLORS.red);
+    log(`❌ Unsupported Node.js version!`, COLORS.red);
     log(`   Current: ${currentVersion}`, COLORS.red);
     log(`   Required: ${requiredVersionSpec}`, COLORS.red);
     log('', COLORS.reset);
-    log('Please upgrade Node.js:', COLORS.yellow);
+    log('Please install a supported version:', COLORS.yellow);
     log('  - Using nvm: nvm install 22.18.0 && nvm use 22.18.0', COLORS.yellow);
     log('  - Using fnm: fnm install 22.18.0 && fnm use 22.18.0', COLORS.yellow);
     log('  - Or download from: https://nodejs.org', COLORS.yellow);

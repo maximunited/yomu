@@ -389,10 +389,10 @@ If you're NOT using Docker Compose (Option 1), follow these steps:
 - **GitHub Actions CI:** Uses `.nvmrc` for consistency
 
 **Version Semantics:**
-The `>=22.18.0` requirement in `package.json` means:
-- ✅ Any Node.js version 22.18.0 or higher is supported
-- ✅ Node.js 22.18.0, 24.11.0, 26.2.0 all work (Prisma 8 does not support 23.x or 25.x)
-- ❌ Node.js 22.17.0, 20.x, 18.x will NOT work
+The `^22.18.0 || ^24.11.0 || >=26.0.0` requirement in `package.json` means:
+- ✅ Node.js 22.18+, 24.11+ and 26+ are supported (required by the Prisma 8 CLI)
+- ✅ Node.js 22.18.0, 24.11.0, 26.2.0 all work
+- ❌ Node.js 22.17.0, 23.x, 24.10.0, 25.x and older will NOT work
 
 **For New Developers:**
 
