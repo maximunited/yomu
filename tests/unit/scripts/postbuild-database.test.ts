@@ -18,6 +18,11 @@ describe('postbuild database step', () => {
       { VERCEL: '1', VERCEL_ENV: 'production', SKIP_DB_VERIFY: '1' },
       'skip',
     ],
+    [
+      'Vercel production with SKIP_DB_VERIFY=false',
+      { VERCEL: '1', VERCEL_ENV: 'production', SKIP_DB_VERIFY: 'false' },
+      'verify',
+    ],
     ['Vercel preview', { VERCEL: '1', VERCEL_ENV: 'preview' }, 'skip'],
     ['elsewhere with a database', {}, 'migrate'],
     ['elsewhere with SKIP_DB_PUSH', { SKIP_DB_PUSH: 'true' }, 'skip'],

@@ -18,8 +18,8 @@ function chooseStep(env) {
     if (env.VERCEL_ENV !== 'production') {
       return { action: 'skip', reason: 'not a production deployment' };
     }
-    if (env.SKIP_DB_VERIFY) {
-      return { action: 'skip', reason: 'SKIP_DB_VERIFY is set' };
+    if (env.SKIP_DB_VERIFY === '1') {
+      return { action: 'skip', reason: 'SKIP_DB_VERIFY=1' };
     }
     return { action: 'verify' };
   }
