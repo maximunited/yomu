@@ -31,8 +31,6 @@ if (require.main === module) {
   console.log('Starting seed script...');
 }
 
-const prisma = createPrismaClient();
-
 /** Soft / uncertain research — benefits seed with verified: false */
 const SOFT_BRAND_NAMES = new Set(['Shufersal', 'Isracard', 'Golda']);
 
@@ -622,7 +620,15 @@ const predefinedBrands = [
   },
 ];
 
+/**
+ * @param {object} [options] `mode` and `brands` override the CLI flags. `db` is a
+ *   client to use and leave open (/api/seed); by default seed opens its own.
+ */
 async function seed(options = {}) {
+  const db = options.db ?? createPrismaClient();
+  // import(), not require(): bundled into /api/seed, require() of an ES module
+  // returns a promise
+  const { all } = await import('@prisma/orm-postgres/orm-client');
   let brandsCreated = 0;
   let benefitsProcessed = 0;
 
@@ -630,7 +636,7 @@ async function seed(options = {}) {
     console.log('Starting database seed...');
 
     // Test database connection
-    await prisma.$connect();
+    if (!options.db) await db.connect();
     console.log('Database connected successfully');
 
     // Args (CLI argv, overridable when invoked programmatically e.g. /api/seed)
@@ -659,10 +665,10 @@ async function seed(options = {}) {
         );
       }
       console.log('Mode: fresh. Clearing existing data...');
-      await prisma.benefit.deleteMany();
-      await prisma.userMembership.deleteMany();
-      await prisma.brandPartnership.deleteMany();
-      await prisma.brand.deleteMany();
+      await db.orm.public.Benefit.where(all()).deleteAndCount();
+      await db.orm.public.UserMembership.where(all()).deleteAndCount();
+      await db.orm.public.BrandPartnership.where(all()).deleteAndCount();
+      await db.orm.public.Brand.where(all()).deleteAndCount();
       console.log('Cleared existing data');
     } else {
       console.log(
@@ -685,16 +691,13 @@ async function seed(options = {}) {
     async function upsertBrandByName(brand) {
       if (!shouldIncludeBrand(brand.name)) return null;
       const aliases = brandNameAliases[brand.name] || [];
-      const existing = await prisma.brand.findFirst({
-        where: {
-          OR: [{ name: brand.name }, ...aliases.map((name) => ({ name }))],
-        },
-      });
+      const existing = await db.orm.public.Brand.where((row) =>
+        row.name.in([brand.name, ...aliases])
+      ).first();
       if (existing) {
-        const updated = await prisma.brand.update({
-          where: { id: existing.id },
-          data: brand,
-        });
+        const updated = await db.orm.public.Brand.where({
+          id: existing.id,
+        }).updateFirst(brand);
         console.log(
           existing.name === brand.name
             ? `Updated brand: ${brand.name}`
@@ -702,7 +705,7 @@ async function seed(options = {}) {
         );
         return updated;
       }
-      const created = await prisma.brand.create({ data: brand });
+      const created = await db.orm.public.Brand.create(brand);
       console.log(`Created brand: ${brand.name}`);
       return created;
     }
@@ -719,12 +722,14 @@ async function seed(options = {}) {
     const giraffe = createdBrands.find((b) => b.name === 'Giraffe');
     if (nono && giraffe) {
       // Ensure unique pair once (A->B)
-      const existing = await prisma.brandPartnership.findFirst({
-        where: { brandAId: nono.id, brandBId: giraffe.id },
-      });
+      const existing = await db.orm.public.BrandPartnership.where({
+        brandAId: nono.id,
+        brandBId: giraffe.id,
+      }).first();
       if (!existing) {
-        await prisma.brandPartnership.create({
-          data: { brandAId: nono.id, brandBId: giraffe.id },
+        await db.orm.public.BrandPartnership.create({
+          brandAId: nono.id,
+          brandBId: giraffe.id,
         });
         console.log('Created partnership: Nono & Mimi ↔ Giraffe');
       } else {
@@ -1515,9 +1520,9 @@ async function seed(options = {}) {
       benefitsWithTermsUrl.map(async (benefit) => {
         if (!benefit.brandId) return null;
         // Respect --brands filter by checking the brand name
-        const brand = await prisma.brand.findUnique({
-          where: { id: benefit.brandId },
-        });
+        const brand = await db.orm.public.Brand.where({
+          id: benefit.brandId,
+        }).first();
         if (!brand || !shouldIncludeBrand(brand.name)) return null;
 
         const isSoft = SOFT_BRAND_NAMES.has(brand.name);
@@ -1530,29 +1535,24 @@ async function seed(options = {}) {
         // Upsert by (brandId + title), including legacy title aliases
         const titleAliases =
           benefitTitleAliases[brand.name]?.[benefit.title] || [];
-        const existing = await prisma.benefit.findFirst({
-          where: {
-            brandId: benefit.brandId,
-            OR: [
-              { title: benefit.title },
-              ...titleAliases.map((title) => ({ title })),
-            ],
-          },
-        });
+        const existing = await db.orm.public.Benefit.where({
+          brandId: benefit.brandId,
+        })
+          .where((row) => row.title.in([benefit.title, ...titleAliases]))
+          .first();
         if (mode === 'fresh') {
-          const created = await prisma.benefit.create({ data: benefitData });
+          const created = await db.orm.public.Benefit.create(benefitData);
           console.log(`Created benefit: ${benefit.title}`);
           return created;
         }
         if (existing) {
-          const updated = await prisma.benefit.update({
-            where: { id: existing.id },
-            data: benefitData,
-          });
+          const updated = await db.orm.public.Benefit.where({
+            id: existing.id,
+          }).updateFirst(benefitData);
           console.log(`Updated benefit: ${benefit.title}`);
           return updated;
         }
-        const created = await prisma.benefit.create({ data: benefitData });
+        const created = await db.orm.public.Benefit.create(benefitData);
         console.log(`Created benefit: ${benefit.title}`);
         return created;
       })
@@ -1567,8 +1567,10 @@ async function seed(options = {}) {
     console.error('Error stack:', error.stack);
     throw error;
   } finally {
-    await disconnectPrisma();
-    console.log('Database disconnected');
+    if (!options.db) {
+      await disconnectPrisma();
+      console.log('Database disconnected');
+    }
   }
 }
 

@@ -28,15 +28,17 @@ describe('scripts/seed.js safety', () => {
     );
   });
 
-  it('gates catalog wipe deleteMany calls behind mode === fresh', () => {
+  it('gates catalog wipe delete calls behind mode === fresh', () => {
     const freshBlock = source.match(
       /if \(mode === ['"]fresh['"]\) \{[\s\S]*?\} else \{/
     );
     expect(freshBlock).not.toBeNull();
-    expect(freshBlock![0]).toMatch(/prisma\.benefit\.deleteMany/);
-    expect(freshBlock![0]).toMatch(/prisma\.brand\.deleteMany/);
+    expect(freshBlock![0]).toMatch(
+      /\bBenefit\.where\(all\(\)\)\.deleteAndCount/
+    );
+    expect(freshBlock![0]).toMatch(/\bBrand\.where\(all\(\)\)\.deleteAndCount/);
 
-    // Upsert branch must not wipe (wide window catches deep deleteMany)
+    // Upsert branch must not wipe (wide window catches deep delete)
     const upsertMarker =
       'Mode: upsert. Existing data will be updated/created without wiping.';
     const upsertIdx = source.indexOf(upsertMarker);
@@ -45,7 +47,7 @@ describe('scripts/seed.js safety', () => {
       upsertIdx,
       upsertIdx + upsertMarker.length + 4000
     );
-    expect(upsertWindow).not.toMatch(/deleteMany/);
+    expect(upsertWindow).not.toMatch(/\.delete\w*\s*\(/);
   });
 
   it('does not wipe before mode is parsed', () => {
@@ -53,6 +55,6 @@ describe('scripts/seed.js safety', () => {
     const modeIdx = source.indexOf(modeMarker);
     expect(modeIdx).toBeGreaterThanOrEqual(0);
     const beforeMode = source.slice(0, modeIdx);
-    expect(beforeMode).not.toMatch(/\.deleteMany\s*\(/);
+    expect(beforeMode).not.toMatch(/\.delete\w*\s*\(/);
   });
 });

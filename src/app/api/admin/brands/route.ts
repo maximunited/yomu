@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/admin-auth';
-import { prisma } from '@/lib/prisma';
+import { db } from '@/prisma/db';
 
 export async function POST(request: NextRequest) {
   try {
@@ -9,18 +9,16 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json();
 
-    const newBrand = await prisma.brand.create({
-      data: {
-        name: body.name,
-        logoUrl: body.logoUrl,
-        website: body.website,
-        description: body.description,
-        category: body.category,
-        actionUrl: body.actionUrl,
-        actionType: body.actionType,
-        actionLabel: body.actionLabel,
-        isActive: body.isActive ?? true,
-      },
+    const newBrand = await db.orm.public.Brand.create({
+      name: body.name,
+      logoUrl: body.logoUrl,
+      website: body.website,
+      description: body.description,
+      category: body.category,
+      actionUrl: body.actionUrl,
+      actionType: body.actionType,
+      actionLabel: body.actionLabel,
+      isActive: body.isActive ?? true,
     });
 
     return NextResponse.json(newBrand, { status: 201 });

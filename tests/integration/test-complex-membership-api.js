@@ -3,14 +3,14 @@ const {
   disconnectPrisma,
 } = require('../../scripts/prisma-client');
 
-const prisma = createPrismaClient();
+const db = createPrismaClient();
 
 async function testComplexMembershipApi() {
   try {
     console.log('🧪 Testing complex multi-brand membership API scenarios...\n');
 
     // Get test user
-    const testUser = await prisma.user.findFirst();
+    const testUser = await db.orm.public.User.first();
     if (!testUser) {
       console.log('❌ No test user found');
       return;
@@ -20,18 +20,21 @@ async function testComplexMembershipApi() {
     console.log('1️⃣ Testing API membership creation for complex partnerships:');
 
     // Clear existing memberships
-    await prisma.userMembership.deleteMany({
-      where: { userId: testUser.id },
-    });
+    await db.orm.public.UserMembership.where({
+      userId: testUser.id,
+    }).deleteAndCount();
 
     // Find יומנגס (which should now be connected to 3 other food brands)
-    const yomangus = await prisma.brand.findFirst({
-      where: { name: { contains: 'יומנגס' } },
-      include: {
-        partnershipsFrom: { include: { brandB: { select: { name: true } } } },
-        partnershipsTo: { include: { brandA: { select: { name: true } } } },
-      },
-    });
+    const yomangus = await db.orm.public.Brand.where((row) =>
+      row.name.like('%יומנגס%')
+    )
+      .include('partnershipsFrom', (partnershipsFrom) =>
+        partnershipsFrom.include('brandB', (brandB) => brandB.select('name'))
+      )
+      .include('partnershipsTo', (partnershipsTo) =>
+        partnershipsTo.include('brandA', (brandA) => brandA.select('name'))
+      )
+      .first();
 
     if (!yomangus) {
       console.log('❌ יומנגס brand not found');
@@ -66,43 +69,34 @@ async function testComplexMembershipApi() {
     console.log('Processing membership creation...');
 
     // First, deactivate all existing memberships
-    await prisma.userMembership.updateMany({
-      where: { userId: testUser.id },
-      data: { isActive: false },
-    });
+    await db.orm.public.UserMembership.where({
+      userId: testUser.id,
+    }).updateAndCount({ isActive: false });
 
     const membershipsCreated = [];
 
     for (const brandId of requestData.brandIds) {
       // Get brand with partnerships (like the API does)
-      const brand = await prisma.brand.findUnique({
-        where: { id: brandId },
-        include: {
-          partnershipsFrom: {
-            include: { brandB: true },
-          },
-          partnershipsTo: {
-            include: { brandA: true },
-          },
-        },
-      });
+      const brand = await db.orm.public.Brand.where({ id: brandId })
+        .include('partnershipsFrom', (partnershipsFrom) =>
+          partnershipsFrom.include('brandB')
+        )
+        .include('partnershipsTo', (partnershipsTo) =>
+          partnershipsTo.include('brandA')
+        )
+        .first();
 
       if (!brand) continue;
 
       // Create main membership
-      const mainMembership = await prisma.userMembership.upsert({
-        where: {
-          userId_brandId: {
-            userId: testUser.id,
-            brandId: brand.id,
-          },
-        },
-        update: { isActive: true },
+      const mainMembership = await db.orm.public.UserMembership.upsert({
+        conflictOn: ['userId', 'brandId'],
         create: {
           userId: testUser.id,
           brandId: brand.id,
           isActive: true,
         },
+        update: { isActive: true },
       });
 
       membershipsCreated.push({ brand: brand.name, type: 'main' });
@@ -120,19 +114,14 @@ async function testComplexMembershipApi() {
 
       // Create memberships for partner brands
       for (const partnerBrand of partnerBrands) {
-        const partnerMembership = await prisma.userMembership.upsert({
-          where: {
-            userId_brandId: {
-              userId: testUser.id,
-              brandId: partnerBrand.id,
-            },
-          },
-          update: { isActive: true },
+        const partnerMembership = await db.orm.public.UserMembership.upsert({
+          conflictOn: ['userId', 'brandId'],
           create: {
             userId: testUser.id,
             brandId: partnerBrand.id,
             isActive: true,
           },
+          update: { isActive: true },
         });
 
         membershipsCreated.push({ brand: partnerBrand.name, type: 'partner' });
@@ -148,22 +137,13 @@ async function testComplexMembershipApi() {
     // 3. Verify using GET /api/user/memberships
     console.log('\n3️⃣ Verifying with GET /api/user/memberships simulation:');
 
-    const userMemberships = await prisma.userMembership.findMany({
-      where: {
-        userId: testUser.id,
-        isActive: true,
-        brandId: { not: null },
-      },
-      include: {
-        brand: {
-          select: {
-            name: true,
-            category: true,
-            logoUrl: true,
-          },
-        },
-      },
-    });
+    const userMemberships = await db.orm.public.UserMembership.where({
+      userId: testUser.id,
+      isActive: true,
+    })
+      .where((row) => row.brandId.isNotNull())
+      .include('brand', (brand) => brand.select('name', 'category', 'logoUrl'))
+      .all();
 
     console.log(
       `API would return ${userMemberships.length} active memberships:`
@@ -178,14 +158,14 @@ async function testComplexMembershipApi() {
     );
 
     // Clear memberships
-    await prisma.userMembership.deleteMany({
-      where: { userId: testUser.id },
-    });
+    await db.orm.public.UserMembership.where({
+      userId: testUser.id,
+    }).deleteAndCount();
 
     // Try to subscribe to both יומנגס and KFC (which are partners)
-    const kfc = await prisma.brand.findFirst({
-      where: { name: { contains: 'KFC' } },
-    });
+    const kfc = await db.orm.public.Brand.where((row) =>
+      row.name.like('%KFC%')
+    ).first();
     if (kfc) {
       console.log(
         `Subscribing to both ${yomangus.name} and ${kfc.name} (they are partners)`
@@ -200,13 +180,14 @@ async function testComplexMembershipApi() {
       const allMembershipsCreated = new Set(); // Use Set to avoid duplicates
 
       for (const brandId of multiRequestData.brandIds) {
-        const brand = await prisma.brand.findUnique({
-          where: { id: brandId },
-          include: {
-            partnershipsFrom: { include: { brandB: true } },
-            partnershipsTo: { include: { brandA: true } },
-          },
-        });
+        const brand = await db.orm.public.Brand.where({ id: brandId })
+          .include('partnershipsFrom', (partnershipsFrom) =>
+            partnershipsFrom.include('brandB')
+          )
+          .include('partnershipsTo', (partnershipsTo) =>
+            partnershipsTo.include('brandA')
+          )
+          .first();
 
         if (!brand) continue;
 
@@ -228,26 +209,23 @@ async function testComplexMembershipApi() {
 
       // Create memberships for all unique brands
       for (const brandId of allMembershipsCreated) {
-        await prisma.userMembership.upsert({
-          where: {
-            userId_brandId: {
-              userId: testUser.id,
-              brandId: brandId,
-            },
-          },
-          update: { isActive: true },
+        await db.orm.public.UserMembership.upsert({
+          conflictOn: ['userId', 'brandId'],
           create: {
             userId: testUser.id,
             brandId: brandId,
             isActive: true,
           },
+          update: { isActive: true },
         });
       }
 
-      const finalMemberships = await prisma.userMembership.findMany({
-        where: { userId: testUser.id, isActive: true },
-        include: { brand: { select: { name: true } } },
-      });
+      const finalMemberships = await db.orm.public.UserMembership.where({
+        userId: testUser.id,
+        isActive: true,
+      })
+        .include('brand', (brand) => brand.select('name'))
+        .all();
 
       console.log(
         `Result: ${finalMemberships.length} memberships created (no duplicates):`
@@ -260,13 +238,14 @@ async function testComplexMembershipApi() {
     // 5. Test brands API response for complex partnerships
     console.log('\n5️⃣ Testing brands API response for UI:');
 
-    const brands = await prisma.brand.findMany({
-      where: { isActive: true },
-      include: {
-        partnershipsFrom: { include: { brandB: true } },
-        partnershipsTo: { include: { brandA: true } },
-      },
-    });
+    const brands = await db.orm.public.Brand.where({ isActive: true })
+      .include('partnershipsFrom', (partnershipsFrom) =>
+        partnershipsFrom.include('brandB')
+      )
+      .include('partnershipsTo', (partnershipsTo) =>
+        partnershipsTo.include('brandA')
+      )
+      .all();
 
     // Transform like the API does
     const transformedBrands = brands.map((brand) => {

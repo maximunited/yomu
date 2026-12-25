@@ -3,14 +3,14 @@ const {
   disconnectPrisma,
 } = require('../../scripts/prisma-client');
 
-const prisma = createPrismaClient();
+const db = createPrismaClient();
 
 async function testDashboard() {
   try {
     console.log('=== Testing Dashboard Data ===');
 
     // Get user
-    const user = await prisma.user.findFirst();
+    const user = await db.orm.public.User.first();
     if (!user) {
       console.log('No user found');
       return;
@@ -20,15 +20,12 @@ async function testDashboard() {
     console.log(`DOB: ${user.dateOfBirth}`);
 
     // Get user's memberships
-    const userMemberships = await prisma.userMembership.findMany({
-      where: {
-        userId: user.id,
-        isActive: true,
-      },
-      include: {
-        brand: true,
-      },
-    });
+    const userMemberships = await db.orm.public.UserMembership.where({
+      userId: user.id,
+      isActive: true,
+    })
+      .include('brand')
+      .all();
 
     console.log(`\nUser has ${userMemberships.length} active memberships:`);
     userMemberships.forEach((m) => {
@@ -36,11 +33,7 @@ async function testDashboard() {
     });
 
     // Get all benefits
-    const allBenefits = await prisma.benefit.findMany({
-      include: {
-        brand: true,
-      },
-    });
+    const allBenefits = await db.orm.public.Benefit.include('brand').all();
 
     console.log(`\nTotal benefits in database: ${allBenefits.length}`);
 

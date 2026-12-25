@@ -1,5 +1,3 @@
-const { PrismaClient } = require('@prisma/client');
-
 console.log('🔍 Manual Verification Script for Page Headers');
 console.log('=============================================\n');
 

@@ -11,11 +11,11 @@ repos:
     hooks:
       - id: trailing-whitespace
         name: Trim trailing whitespace
-        exclude: '\.min\.(js|css)$'
+        exclude: '(\.min\.(js|css)|^migrations/.*)$'
       - id: end-of-file-fixer
         name: Fix end of files
-        # contract.*: emitted by `prisma contract emit` without a final newline
-        exclude: '(\.min\.(js|css)|^src/prisma/contract\.(json|d\.ts))$'
+        # contract.* and migrations/: written by the Prisma CLI, byte for byte
+        exclude: '(\.min\.(js|css)|^src/prisma/contract\.(json|d\.ts)|^migrations/.*)$'
       - id: check-yaml
         name: Check YAML syntax
       - id: check-json
@@ -101,6 +101,7 @@ repos:
               \.git/.*|
               \.next/.*|
               node_modules/.*|
+              migrations/.*|
               package-lock\.json
           )$
 

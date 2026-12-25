@@ -58,17 +58,16 @@ function parseArgs(argv) {
 
 async function loadDbBenefits() {
   const { createPrismaClient, disconnectPrisma } = require('./prisma-client');
-  const prisma = createPrismaClient();
+  const db = createPrismaClient();
   try {
-    const benefits = await prisma.benefit.findMany({
-      select: {
-        title: true,
-        verified: true,
-        lastChecked: true,
-        brand: { select: { name: true } },
-      },
-      orderBy: { lastChecked: 'asc' },
-    });
+    const benefits = await db.orm.public.Benefit.select(
+      'title',
+      'verified',
+      'lastChecked'
+    )
+      .include('brand', (brand) => brand.select('name'))
+      .orderBy((row) => row.lastChecked.asc())
+      .all();
     return benefits.map((b) => ({
       brandName: b.brand.name,
       title: b.title,

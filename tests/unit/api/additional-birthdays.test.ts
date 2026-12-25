@@ -13,30 +13,7 @@ jest.mock('@/lib/clerk-user', () => ({
   ),
 }));
 
-jest.mock('@/lib/prisma', () => {
-  const additionalBirthday = {
-    findMany: jest.fn(),
-    count: jest.fn(),
-    create: jest.fn(),
-    findFirst: jest.fn(),
-    update: jest.fn(),
-    delete: jest.fn(),
-  };
-  const $executeRaw = jest.fn();
-  return {
-    prisma: {
-      additionalBirthday,
-      $executeRaw,
-      $transaction: jest.fn(async (fn: (tx: unknown) => unknown) =>
-        fn({
-          additionalBirthday,
-          $executeRaw,
-        })
-      ),
-    },
-  };
-});
-
+import { getMockDb } from '../../utils/mock-db';
 import { GET, POST } from '@/app/api/user/additional-birthdays/route';
 import { PUT, DELETE } from '@/app/api/user/additional-birthdays/[id]/route';
 import { NextRequest } from 'next/server';
@@ -44,18 +21,12 @@ import { auth } from '@clerk/nextjs/server';
 
 describe('/api/user/additional-birthdays', () => {
   /* eslint-disable @typescript-eslint/no-require-imports */
-  const { prisma } = require('@/lib/prisma');
+  const db = getMockDb();
+  const { models } = db;
 
   beforeEach(() => {
     jest.clearAllMocks();
     (auth as jest.Mock).mockResolvedValue({ userId: 'user_test123' });
-    prisma.$transaction.mockImplementation(
-      async (fn: (tx: unknown) => unknown) =>
-        fn({
-          additionalBirthday: prisma.additionalBirthday,
-          $executeRaw: prisma.$executeRaw,
-        })
-    );
   });
 
   describe('GET', () => {
@@ -69,7 +40,7 @@ describe('/api/user/additional-birthdays', () => {
           updatedAt: new Date('2024-01-01'),
         },
       ];
-      prisma.additionalBirthday.findMany.mockResolvedValue(rows);
+      models.AdditionalBirthday.all.mockResolvedValue(rows);
 
       const response = await GET();
       const data = await response.json();
@@ -77,7 +48,7 @@ describe('/api/user/additional-birthdays', () => {
       expect(response.status).toBe(200);
       expect(data.additionalBirthdays).toHaveLength(1);
       expect(data.additionalBirthdays[0].label).toBe('Maya');
-      expect(prisma.additionalBirthday.findMany).toHaveBeenCalledWith(
+      expect(models.AdditionalBirthday.all).toHaveBeenCalledWith(
         expect.objectContaining({ where: { userId: 'user-1' } })
       );
     });
@@ -91,8 +62,10 @@ describe('/api/user/additional-birthdays', () => {
 
   describe('POST', () => {
     it('creates an additional birthday inside a locked transaction', async () => {
-      prisma.additionalBirthday.count.mockResolvedValue(0);
-      prisma.additionalBirthday.create.mockResolvedValue({
+      models.AdditionalBirthday.aggregate.mockResolvedValue({
+        existingCount: 0,
+      });
+      models.AdditionalBirthday.create.mockResolvedValue({
         id: 'ab-2',
         label: 'Spouse',
         dateOfBirth: new Date('1992-08-20'),
@@ -115,9 +88,13 @@ describe('/api/user/additional-birthdays', () => {
 
       expect(response.status).toBe(201);
       expect(data.additionalBirthday.label).toBe('Spouse');
-      expect(prisma.$transaction).toHaveBeenCalled();
-      expect(prisma.$executeRaw).toHaveBeenCalled();
-      expect(prisma.additionalBirthday.count).toHaveBeenCalledWith({
+      expect(db.transaction).toHaveBeenCalled();
+      expect(models.User.first).toHaveBeenCalledWith({
+        where: { id: 'user-1' },
+        select: { id: true },
+        forUpdate: true,
+      });
+      expect(models.AdditionalBirthday.aggregate).toHaveBeenCalledWith({
         where: { userId: 'user-1' },
       });
     });
@@ -132,11 +109,13 @@ describe('/api/user/additional-birthdays', () => {
       );
       const response = await POST(request);
       expect(response.status).toBe(400);
-      expect(prisma.$transaction).not.toHaveBeenCalled();
+      expect(db.transaction).not.toHaveBeenCalled();
     });
 
     it('enforces max of 10 inside the transaction', async () => {
-      prisma.additionalBirthday.count.mockResolvedValue(10);
+      models.AdditionalBirthday.aggregate.mockResolvedValue({
+        existingCount: 10,
+      });
       const request = new NextRequest(
         'http://localhost:3000/api/user/additional-birthdays',
         {
@@ -151,18 +130,18 @@ describe('/api/user/additional-birthdays', () => {
       const data = await response.json();
       expect(response.status).toBe(400);
       expect(data.message).toBe('additionalBirthdayLimitReached');
-      expect(prisma.$transaction).toHaveBeenCalled();
-      expect(prisma.additionalBirthday.create).not.toHaveBeenCalled();
+      expect(db.transaction).toHaveBeenCalled();
+      expect(models.AdditionalBirthday.create).not.toHaveBeenCalled();
     });
   });
 
   describe('PUT /[id]', () => {
     it('updates owned birthday', async () => {
-      prisma.additionalBirthday.findFirst.mockResolvedValue({
+      models.AdditionalBirthday.first.mockResolvedValue({
         id: 'ab-1',
         userId: 'user-1',
       });
-      prisma.additionalBirthday.update.mockResolvedValue({
+      models.AdditionalBirthday.updateFirst.mockResolvedValue({
         id: 'ab-1',
         label: 'Maya Updated',
         dateOfBirth: new Date('2015-04-01'),
@@ -184,7 +163,7 @@ describe('/api/user/additional-birthdays', () => {
     });
 
     it('returns 404 for other users birthday', async () => {
-      prisma.additionalBirthday.findFirst.mockResolvedValue(null);
+      models.AdditionalBirthday.first.mockResolvedValue(null);
       const request = new NextRequest(
         'http://localhost:3000/api/user/additional-birthdays/ab-x',
         {
@@ -201,11 +180,11 @@ describe('/api/user/additional-birthdays', () => {
 
   describe('DELETE /[id]', () => {
     it('deletes owned birthday', async () => {
-      prisma.additionalBirthday.findFirst.mockResolvedValue({
+      models.AdditionalBirthday.first.mockResolvedValue({
         id: 'ab-1',
         userId: 'user-1',
       });
-      prisma.additionalBirthday.delete.mockResolvedValue({});
+      models.AdditionalBirthday.deleteFirst.mockResolvedValue({});
 
       const request = new NextRequest(
         'http://localhost:3000/api/user/additional-birthdays/ab-1',
@@ -215,7 +194,7 @@ describe('/api/user/additional-birthdays', () => {
         params: Promise.resolve({ id: 'ab-1' }),
       });
       expect(response.status).toBe(200);
-      expect(prisma.additionalBirthday.delete).toHaveBeenCalledWith({
+      expect(models.AdditionalBirthday.deleteFirst).toHaveBeenCalledWith({
         where: { id: 'ab-1' },
       });
     });

@@ -1,11 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/admin-auth';
-import { prisma } from '@/lib/prisma';
-import {
-  isValidCronSecret,
-  runReminderPipeline,
-  type ReminderPrisma,
-} from '@/lib/reminders';
+import { db } from '@/prisma/db';
+import { isValidCronSecret, runReminderPipeline } from '@/lib/reminders';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -61,7 +57,7 @@ async function authorizePost(
 }
 
 async function handle(request: NextRequest): Promise<NextResponse> {
-  const result = await runReminderPipeline(prisma as unknown as ReminderPrisma);
+  const result = await runReminderPipeline(db);
 
   return NextResponse.json({
     ok: result.errors.length === 0,

@@ -1,3 +1,4 @@
+import { getMockDb } from '../../utils/mock-db';
 import { POST, PUT, DELETE } from '@/app/api/custom-memberships/route';
 import { NextRequest } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
@@ -20,25 +21,8 @@ jest.mock('@/lib/clerk-user', () => ({
   ),
 }));
 
-// Mock Prisma
-jest.mock('@/lib/prisma', () => ({
-  prisma: {
-    user: {
-      findFirst: jest.fn(),
-    },
-    customMembership: {
-      findFirst: jest.fn(),
-      update: jest.fn(),
-      delete: jest.fn(),
-    },
-    customBenefit: {
-      create: jest.fn(),
-    },
-  },
-}));
-
 describe('/api/custom-memberships', () => {
-  const { prisma } = require('@/lib/prisma');
+  const { models } = getMockDb();
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -73,8 +57,8 @@ describe('/api/custom-memberships', () => {
         isActive: true,
       };
 
-      prisma.customMembership.findFirst.mockResolvedValue(mockCustomMembership);
-      prisma.customBenefit.create.mockResolvedValue(mockCreatedBenefit);
+      models.CustomMembership.first.mockResolvedValue(mockCustomMembership);
+      models.CustomBenefit.create.mockResolvedValue(mockCreatedBenefit);
 
       const request = new NextRequest(
         'http://localhost:3000/api/custom-memberships',
@@ -93,7 +77,7 @@ describe('/api/custom-memberships', () => {
       expect(response.status).toBe(200);
       expect(data.message).toBe('customMembershipCreated');
       expect(data.benefit).toEqual(mockCreatedBenefit);
-      expect(prisma.customBenefit.create).toHaveBeenCalledWith({
+      expect(models.CustomBenefit.create).toHaveBeenCalledWith({
         data: {
           customMembershipId: 'custom1',
           title: mockBenefit.title,
@@ -131,7 +115,7 @@ describe('/api/custom-memberships', () => {
     });
 
     it('should return 404 for non-existent custom membership', async () => {
-      prisma.customMembership.findFirst.mockResolvedValue(null);
+      models.CustomMembership.first.mockResolvedValue(null);
 
       const request = new NextRequest(
         'http://localhost:3000/api/custom-memberships',
@@ -165,8 +149,8 @@ describe('/api/custom-memberships', () => {
         name: 'Updated Custom Brand',
       };
 
-      prisma.customMembership.findFirst.mockResolvedValue(mockCustomMembership);
-      prisma.customMembership.update.mockResolvedValue(updatedMembership);
+      models.CustomMembership.first.mockResolvedValue(mockCustomMembership);
+      models.CustomMembership.updateFirst.mockResolvedValue(updatedMembership);
 
       const request = new NextRequest(
         'http://localhost:3000/api/custom-memberships',
@@ -206,8 +190,8 @@ describe('/api/custom-memberships', () => {
     });
 
     it('should ignore ownership, id and relation fields', async () => {
-      prisma.customMembership.findFirst.mockResolvedValue({ id: 'custom1' });
-      prisma.customMembership.update.mockResolvedValue({ id: 'custom1' });
+      models.CustomMembership.first.mockResolvedValue({ id: 'custom1' });
+      models.CustomMembership.updateFirst.mockResolvedValue({ id: 'custom1' });
 
       const response = await PUT(
         new NextRequest('http://localhost:3000/api/custom-memberships', {
@@ -228,7 +212,7 @@ describe('/api/custom-memberships', () => {
       );
 
       expect(response.status).toBe(200);
-      expect(prisma.customMembership.update).toHaveBeenCalledWith({
+      expect(models.CustomMembership.updateFirst).toHaveBeenCalledWith({
         where: { id: 'custom1' },
         data: { name: 'New name', isActive: false },
       });
@@ -237,6 +221,7 @@ describe('/api/custom-memberships', () => {
     it.each([
       ['only protected fields', { userId: 'victim' }],
       ['no updates', undefined],
+      ['a wrongly typed field', { isActive: 'yes' }],
     ])('should return 400 and not write for %s', async (_case, updates) => {
       const response = await PUT(
         new NextRequest('http://localhost:3000/api/custom-memberships', {
@@ -246,7 +231,7 @@ describe('/api/custom-memberships', () => {
       );
 
       expect(response.status).toBe(400);
-      expect(prisma.customMembership.update).not.toHaveBeenCalled();
+      expect(models.CustomMembership.updateFirst).not.toHaveBeenCalled();
     });
   });
 
@@ -258,8 +243,10 @@ describe('/api/custom-memberships', () => {
         name: 'Custom Brand',
       };
 
-      prisma.customMembership.findFirst.mockResolvedValue(mockCustomMembership);
-      prisma.customMembership.delete.mockResolvedValue(mockCustomMembership);
+      models.CustomMembership.first.mockResolvedValue(mockCustomMembership);
+      models.CustomMembership.deleteFirst.mockResolvedValue(
+        mockCustomMembership
+      );
 
       const request = new NextRequest(
         'http://localhost:3000/api/custom-memberships?id=custom1',
@@ -273,7 +260,7 @@ describe('/api/custom-memberships', () => {
 
       expect(response.status).toBe(200);
       expect(data.message).toBe('customMembershipDeleted');
-      expect(prisma.customMembership.delete).toHaveBeenCalledWith({
+      expect(models.CustomMembership.deleteFirst).toHaveBeenCalledWith({
         where: { id: 'custom1' },
       });
     });

@@ -5,13 +5,6 @@
 import { NextRequest } from 'next/server';
 import { GET, POST } from '@/app/api/cron/reminders/route';
 
-jest.mock('@/lib/prisma', () => ({
-  prisma: {
-    userMembership: { findMany: jest.fn() },
-    notification: { findFirst: jest.fn(), create: jest.fn() },
-  },
-}));
-
 jest.mock('@/lib/admin-auth', () => ({
   requireAdmin: jest.fn(),
 }));

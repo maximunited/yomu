@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { getOrCreateUser } from '@/lib/clerk-user';
-import { prisma } from '@/lib/prisma';
+import { db } from '@/prisma/db';
 
 export async function GET(request: NextRequest) {
   try {
@@ -11,23 +11,13 @@ export async function GET(request: NextRequest) {
     }
     const user = await getOrCreateUser(clerkUserId);
 
-    const userWithBenefits = await prisma.user.findUnique({
-      where: { id: user.id },
-      include: {
-        usedBenefits: {
-          include: {
-            benefit: {
-              include: {
-                brand: true,
-              },
-            },
-          },
-          orderBy: {
-            usedAt: 'desc',
-          },
-        },
-      },
-    });
+    const userWithBenefits = await db.orm.public.User.where({ id: user.id })
+      .include('usedBenefits', (used) =>
+        used
+          .include('benefit', (benefit) => benefit.include('brand'))
+          .orderBy((u) => u.usedAt.desc())
+      )
+      .first();
 
     if (!userWithBenefits) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
@@ -62,22 +52,20 @@ export async function POST(request: NextRequest) {
     const user = await getOrCreateUser(clerkUserId);
 
     // Check if benefit exists
-    const benefit = await prisma.benefit.findUnique({
-      where: { id: benefitId },
-    });
+    const benefit = await db.orm.public.Benefit.where({
+      id: benefitId,
+    }).first();
 
     if (!benefit) {
       return NextResponse.json({ error: 'Benefit not found' }, { status: 404 });
     }
 
     // Create or update used benefit
-    const usedBenefit = await prisma.usedBenefit.upsert({
-      where: {
-        userId_benefitId: {
-          userId: user.id,
-          benefitId: benefitId,
-        },
-      },
+    const usedBenefit = await db.orm.public.UsedBenefit.include(
+      'benefit',
+      (b) => b.include('brand')
+    ).upsert({
+      conflictOn: ['userId', 'benefitId'],
       update: {
         usedAt: new Date(),
         notes: notes || null,
@@ -86,13 +74,6 @@ export async function POST(request: NextRequest) {
         userId: user.id,
         benefitId: benefitId,
         notes: notes || null,
-      },
-      include: {
-        benefit: {
-          include: {
-            brand: true,
-          },
-        },
       },
     });
 

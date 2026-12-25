@@ -3,17 +3,13 @@ const {
   disconnectPrisma,
 } = require('../../scripts/prisma-client');
 
-const prisma = createPrismaClient();
+const db = createPrismaClient();
 
 async function testBenefits() {
   try {
     console.log('Testing benefits...');
 
-    const benefits = await prisma.benefit.findMany({
-      include: {
-        brand: true,
-      },
-    });
+    const benefits = await db.orm.public.Benefit.include('brand').all();
 
     console.log(`Found ${benefits.length} benefits:`);
     benefits.forEach((benefit) => {

@@ -1,7 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { getOrCreateUser } from '@/lib/clerk-user';
-import { prisma } from '@/lib/prisma';
+import { db } from '@/prisma/db';
+import {
+  BENEFIT_FIELD_TYPES,
+  CUSTOM_MEMBERSHIP_FIELD_TYPES,
+  findInvalidFields,
+} from '@/lib/field-types';
+import { requireRow } from '@/lib/require-row';
 
 // Only these may be changed by the client. Ownership (userId) and relations
 // must never come from the request body.
@@ -39,13 +45,19 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ message: 'missingFields' }, { status: 400 });
     }
 
+    const invalidFields = findInvalidFields(benefit, BENEFIT_FIELD_TYPES);
+    if (invalidFields.length > 0) {
+      return NextResponse.json(
+        { message: 'invalidFields', fields: invalidFields },
+        { status: 400 }
+      );
+    }
+
     // Verify the custom membership belongs to the user
-    const customMembership = await prisma.customMembership.findFirst({
-      where: {
-        id: customMembershipId,
-        userId: userId,
-      },
-    });
+    const customMembership = await db.orm.public.CustomMembership.where({
+      id: customMembershipId,
+      userId,
+    }).first();
 
     if (!customMembership) {
       return NextResponse.json(
@@ -55,21 +67,19 @@ export async function POST(request: NextRequest) {
     }
 
     // Create the benefit
-    const createdBenefit = await prisma.customBenefit.create({
-      data: {
-        customMembershipId: customMembershipId,
-        title: benefit.title,
-        description: benefit.description,
-        termsAndConditions: benefit.termsAndConditions,
-        termsUrl: benefit.termsUrl,
-        redemptionMethod: benefit.redemptionMethod,
-        promoCode: benefit.promoCode,
-        url: benefit.url,
-        validityType: benefit.validityType,
-        validityDuration: benefit.validityDuration,
-        isFree: benefit.isFree,
-        isActive: true,
-      },
+    const createdBenefit = await db.orm.public.CustomBenefit.create({
+      customMembershipId: customMembershipId,
+      title: benefit.title,
+      description: benefit.description,
+      termsAndConditions: benefit.termsAndConditions,
+      termsUrl: benefit.termsUrl,
+      redemptionMethod: benefit.redemptionMethod,
+      promoCode: benefit.promoCode,
+      url: benefit.url,
+      validityType: benefit.validityType,
+      validityDuration: benefit.validityDuration,
+      isFree: benefit.isFree,
+      isActive: true,
     });
 
     return NextResponse.json({
@@ -108,13 +118,22 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ message: 'missingFields' }, { status: 400 });
     }
 
+    const invalidFields = findInvalidFields(
+      data,
+      CUSTOM_MEMBERSHIP_FIELD_TYPES
+    );
+    if (invalidFields.length > 0) {
+      return NextResponse.json(
+        { message: 'invalidFields', fields: invalidFields },
+        { status: 400 }
+      );
+    }
+
     // Verify the custom membership belongs to the user
-    const customMembership = await prisma.customMembership.findFirst({
-      where: {
-        id: customMembershipId,
-        userId: userId,
-      },
-    });
+    const customMembership = await db.orm.public.CustomMembership.where({
+      id: customMembershipId,
+      userId,
+    }).first();
 
     if (!customMembership) {
       return NextResponse.json(
@@ -124,10 +143,12 @@ export async function PUT(request: NextRequest) {
     }
 
     // Update the custom membership
-    const updatedMembership = await prisma.customMembership.update({
-      where: { id: customMembershipId },
-      data,
-    });
+    const updatedMembership = requireRow(
+      await db.orm.public.CustomMembership.where({
+        id: customMembershipId,
+      }).updateFirst(data),
+      'CustomMembership'
+    );
 
     return NextResponse.json({
       message: 'customMembershipUpdated',
@@ -162,12 +183,10 @@ export async function DELETE(request: NextRequest) {
     }
 
     // Verify the custom membership belongs to the user
-    const customMembership = await prisma.customMembership.findFirst({
-      where: {
-        id: customMembershipId,
-        userId: userId,
-      },
-    });
+    const customMembership = await db.orm.public.CustomMembership.where({
+      id: customMembershipId,
+      userId,
+    }).first();
 
     if (!customMembership) {
       return NextResponse.json(
@@ -177,9 +196,12 @@ export async function DELETE(request: NextRequest) {
     }
 
     // Delete the custom membership (this will cascade delete benefits and user memberships)
-    await prisma.customMembership.delete({
-      where: { id: customMembershipId },
-    });
+    requireRow(
+      await db.orm.public.CustomMembership.where({
+        id: customMembershipId,
+      }).deleteFirst(),
+      'CustomMembership'
+    );
 
     return NextResponse.json({
       message: 'customMembershipDeleted',

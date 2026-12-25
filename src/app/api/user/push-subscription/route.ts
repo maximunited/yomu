@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { getOrCreateUser } from '@/lib/clerk-user';
-import { prisma } from '@/lib/prisma';
+import { db } from '@/prisma/db';
 
 export async function POST(request: NextRequest) {
   try {
@@ -25,8 +25,8 @@ export async function POST(request: NextRequest) {
 
     const dbUser = await getOrCreateUser(clerkUserId);
 
-    await prisma.pushSubscription.upsert({
-      where: { endpoint: body.endpoint },
+    await db.orm.public.PushSubscription.upsert({
+      conflictOn: ['endpoint'],
       create: {
         userId: dbUser.id,
         endpoint: body.endpoint,
@@ -61,9 +61,10 @@ export async function DELETE(request: NextRequest) {
 
     const dbUser = await getOrCreateUser(clerkUserId);
 
-    await prisma.pushSubscription.deleteMany({
-      where: { userId: dbUser.id, endpoint: body.endpoint },
-    });
+    await db.orm.public.PushSubscription.where({
+      userId: dbUser.id,
+      endpoint: body.endpoint,
+    }).deleteAndCount();
 
     return NextResponse.json({ ok: true });
   } catch (error) {

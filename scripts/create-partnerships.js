@@ -1,22 +1,21 @@
-const { PrismaClient } = require('@prisma/client');
+const { and, or } = require('@prisma/orm-postgres/orm-client');
+const { createPrismaClient, disconnectPrisma } = require('./prisma-client');
 
-const prisma = new PrismaClient();
+const db = createPrismaClient();
 
 async function createPartnerships() {
   try {
     console.log('🔄 Creating partnerships between existing brands...');
 
     // Get all brands
-    const brands = await prisma.brand.findMany({
-      select: {
-        id: true,
-        name: true,
-        category: true,
-        actionUrl: true,
-        actionType: true,
-        actionLabel: true,
-      },
-    });
+    const brands = await db.orm.public.Brand.select(
+      'id',
+      'name',
+      'category',
+      'actionUrl',
+      'actionType',
+      'actionLabel'
+    ).all();
 
     console.log(
       'Found brands:',
@@ -39,23 +38,26 @@ async function createPartnerships() {
       );
 
       // Check if partnership already exists
-      const existingPartnership = await prisma.brandPartnership.findFirst({
-        where: {
-          OR: [
-            { brandAId: giraffeBrand.id, brandBId: nonoMimiBrand.id },
-            { brandAId: nonoMimiBrand.id, brandBId: giraffeBrand.id },
-          ],
-        },
-      });
+      const existingPartnership = await db.orm.public.BrandPartnership.where(
+        (row) =>
+          or(
+            and(
+              row.brandAId.eq(giraffeBrand.id),
+              row.brandBId.eq(nonoMimiBrand.id)
+            ),
+            and(
+              row.brandAId.eq(nonoMimiBrand.id),
+              row.brandBId.eq(giraffeBrand.id)
+            )
+          )
+      ).first();
 
       if (existingPartnership) {
         console.log('Partnership already exists!');
       } else {
-        await prisma.brandPartnership.create({
-          data: {
-            brandAId: giraffeBrand.id,
-            brandBId: nonoMimiBrand.id,
-          },
+        await db.orm.public.BrandPartnership.create({
+          brandAId: giraffeBrand.id,
+          brandBId: nonoMimiBrand.id,
         });
         console.log('✅ Partnership created successfully!');
       }
@@ -113,10 +115,9 @@ async function createPartnerships() {
 
       // Apply brand updates
       for (const update of brandUpdates) {
-        await prisma.brand.update({
-          where: { id: update.id },
-          data: update.updates,
-        });
+        await db.orm.public.Brand.where({ id: update.id }).updateFirst(
+          update.updates
+        );
         console.log(
           `✅ Updated ${update.name} with action: ${update.updates.actionLabel}`
         );
@@ -130,12 +131,12 @@ async function createPartnerships() {
     }
 
     // List all partnerships
-    const partnerships = await prisma.brandPartnership.findMany({
-      include: {
-        brandA: { select: { name: true } },
-        brandB: { select: { name: true } },
-      },
-    });
+    const partnerships = await db.orm.public.BrandPartnership.include(
+      'brandA',
+      (brandA) => brandA.select('name')
+    )
+      .include('brandB', (brandB) => brandB.select('name'))
+      .all();
 
     console.log('\n🤝 Current partnerships:');
     partnerships.forEach((p) => {
@@ -144,7 +145,7 @@ async function createPartnerships() {
   } catch (error) {
     console.error('❌ Error creating partnerships:', error);
   } finally {
-    await prisma.$disconnect();
+    await disconnectPrisma();
   }
 }
 

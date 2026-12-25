@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import * as prismaClient from '@/lib/prisma';
+import { getMockDb } from '../../utils/mock-db';
 import { PATCH, DELETE } from '@/app/api/admin/benefits/[id]/route';
 
 jest.mock('@/lib/admin-auth', () => ({
@@ -7,14 +7,8 @@ jest.mock('@/lib/admin-auth', () => ({
     Promise.resolve({ ok: true, userId: 'user_admin' })
   ),
 }));
-jest.mock('@/lib/prisma', () => ({
-  prisma: {
-    benefit: { update: jest.fn(), delete: jest.fn() },
-    notification: { deleteMany: jest.fn() },
-  },
-}));
-
 describe('/api/admin/benefits/[id]', () => {
+  const { models } = getMockDb();
   const { requireAdmin } = require('@/lib/admin-auth');
 
   beforeEach(() => {
@@ -22,7 +16,7 @@ describe('/api/admin/benefits/[id]', () => {
   });
 
   it('PATCH updates isActive', async () => {
-    (prismaClient.prisma.benefit.update as jest.Mock).mockResolvedValueOnce({
+    models.Benefit.updateFirst.mockResolvedValueOnce({
       id: 'b1',
       isActive: false,
     });
@@ -36,11 +30,22 @@ describe('/api/admin/benefits/[id]', () => {
     expect(json).toMatchObject({ id: 'b1', isActive: false });
   });
 
+  it('PATCH rejects wrongly typed fields without writing', async () => {
+    models.Benefit.updateFirst.mockClear();
+    const res = await PATCH(
+      new Request('http://localhost', {
+        method: 'PATCH',
+        body: JSON.stringify({ isActive: 'off' }),
+      } as any) as any,
+      { params: Promise.resolve({ id: 'b1' }) }
+    );
+    expect(res.status).toBe(400);
+    expect(models.Benefit.updateFirst).not.toHaveBeenCalled();
+  });
+
   it('DELETE removes notifications and benefit', async () => {
-    (
-      prismaClient.prisma.notification.deleteMany as jest.Mock
-    ).mockResolvedValueOnce({});
-    (prismaClient.prisma.benefit.delete as jest.Mock).mockResolvedValueOnce({
+    models.Notification.deleteAndCount.mockResolvedValueOnce({});
+    models.Benefit.deleteFirst.mockResolvedValueOnce({
       id: 'b1',
     });
     const req = new Request('http://localhost', {
@@ -48,8 +53,8 @@ describe('/api/admin/benefits/[id]', () => {
     } as any) as any;
     const res = await DELETE(req, { params: Promise.resolve({ id: 'b1' }) });
     expect(res.status).toBe(200);
-    expect(prismaClient.prisma.notification.deleteMany).toHaveBeenCalled();
-    expect(prismaClient.prisma.benefit.delete).toHaveBeenCalled();
+    expect(models.Notification.deleteAndCount).toHaveBeenCalled();
+    expect(models.Benefit.deleteFirst).toHaveBeenCalled();
   });
 
   it('returns 403 when not admin', async () => {

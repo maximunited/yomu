@@ -1,3 +1,4 @@
+import { getMockDb } from '../../utils/mock-db';
 import { GET, POST, PATCH } from '@/app/api/user/memberships/route';
 import { NextRequest } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
@@ -20,31 +21,8 @@ jest.mock('@/lib/clerk-user', () => ({
   ),
 }));
 
-// Mock Prisma
-jest.mock('@/lib/prisma', () => ({
-  prisma: {
-    user: {
-      findFirst: jest.fn(),
-    },
-    userMembership: {
-      findMany: jest.fn(),
-      findFirst: jest.fn(),
-      updateMany: jest.fn(),
-      update: jest.fn(),
-      upsert: jest.fn(),
-      create: jest.fn(),
-    },
-    brand: {
-      findUnique: jest.fn(),
-    },
-    customMembership: {
-      create: jest.fn(),
-    },
-  },
-}));
-
 describe('/api/user/memberships', () => {
-  const { prisma } = require('@/lib/prisma');
+  const { models } = getMockDb();
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -85,7 +63,7 @@ describe('/api/user/memberships', () => {
         },
       ];
 
-      prisma.userMembership.findMany
+      models.UserMembership.all
         .mockResolvedValueOnce(mockBrandMemberships)
         .mockResolvedValueOnce(mockCustomMemberships);
 
@@ -97,7 +75,7 @@ describe('/api/user/memberships', () => {
 
       expect(response.status).toBe(200);
       expect(data.memberships).toHaveLength(2);
-      expect(prisma.userMembership.findMany).toHaveBeenCalledTimes(2);
+      expect(models.UserMembership.all).toHaveBeenCalledTimes(2);
     });
 
     it('should return 401 when not authenticated', async () => {
@@ -123,9 +101,9 @@ describe('/api/user/memberships', () => {
         partnershipsTo: [],
       };
 
-      prisma.brand.findUnique.mockResolvedValue(mockBrand);
-      prisma.userMembership.updateMany.mockResolvedValue({ count: 0 });
-      prisma.userMembership.upsert.mockResolvedValue({
+      models.Brand.first.mockResolvedValue(mockBrand);
+      models.UserMembership.updateAndCount.mockResolvedValue(0);
+      models.UserMembership.upsert.mockResolvedValue({
         id: 'mem1',
         userId: 'user1',
         brandId: 'brand1',
@@ -148,8 +126,8 @@ describe('/api/user/memberships', () => {
 
       expect(response.status).toBe(200);
       expect(data.message).toBe('changesSavedSuccessfully');
-      expect(prisma.userMembership.updateMany).toHaveBeenCalled();
-      expect(prisma.userMembership.upsert).toHaveBeenCalled();
+      expect(models.UserMembership.updateAndCount).toHaveBeenCalled();
+      expect(models.UserMembership.upsert).toHaveBeenCalled();
     });
 
     it('should create custom memberships', async () => {
@@ -160,9 +138,9 @@ describe('/api/user/memberships', () => {
         category: 'food',
       };
 
-      prisma.userMembership.updateMany.mockResolvedValue({ count: 0 });
-      prisma.customMembership.create.mockResolvedValue(mockCustomMembership);
-      prisma.userMembership.create.mockResolvedValue({
+      models.UserMembership.updateAndCount.mockResolvedValue(0);
+      models.CustomMembership.create.mockResolvedValue(mockCustomMembership);
+      models.UserMembership.create.mockResolvedValue({
         id: 'mem1',
         userId: 'user1',
         customMembershipId: 'custom1',
@@ -185,11 +163,11 @@ describe('/api/user/memberships', () => {
 
       expect(response.status).toBe(200);
       expect(data.message).toBe('changesSavedSuccessfully');
-      expect(prisma.customMembership.create).toHaveBeenCalled();
+      expect(models.CustomMembership.create).toHaveBeenCalled();
     });
 
     it('should handle database errors', async () => {
-      prisma.userMembership.updateMany.mockRejectedValue(
+      models.UserMembership.updateAndCount.mockRejectedValue(
         new Error('Database error')
       );
 
@@ -241,8 +219,8 @@ describe('/api/user/memberships', () => {
         isActive: true,
       };
       const updated = { ...existing, remindEnabled: false };
-      prisma.userMembership.findFirst.mockResolvedValue(existing);
-      prisma.userMembership.update.mockResolvedValue(updated);
+      models.UserMembership.first.mockResolvedValue(existing);
+      models.UserMembership.updateFirst.mockResolvedValue(updated);
 
       const request = new NextRequest(
         'http://localhost:3000/api/user/memberships',
@@ -260,13 +238,13 @@ describe('/api/user/memberships', () => {
 
       expect(response.status).toBe(200);
       expect(data.membership.remindEnabled).toBe(false);
-      expect(prisma.userMembership.findFirst).toHaveBeenCalledWith({
+      expect(models.UserMembership.first).toHaveBeenCalledWith({
         where: {
           userId: 'user1',
           OR: [{ brandId: 'brand1' }, { customMembershipId: 'brand1' }],
         },
       });
-      expect(prisma.userMembership.update).toHaveBeenCalledWith({
+      expect(models.UserMembership.updateFirst).toHaveBeenCalledWith({
         where: { id: 'mem1' },
         data: { remindEnabled: false },
       });
@@ -282,8 +260,8 @@ describe('/api/user/memberships', () => {
         remindEnabled: true,
         isActive: true,
       };
-      prisma.userMembership.findFirst.mockResolvedValue(existing);
-      prisma.userMembership.update.mockResolvedValue({
+      models.UserMembership.first.mockResolvedValue(existing);
+      models.UserMembership.updateFirst.mockResolvedValue({
         ...existing,
         remindEnabled: false,
       });
@@ -305,7 +283,7 @@ describe('/api/user/memberships', () => {
 
       expect(response.status).toBe(200);
       expect(data.membership.remindEnabled).toBe(false);
-      expect(prisma.userMembership.findFirst).toHaveBeenCalledWith({
+      expect(models.UserMembership.first).toHaveBeenCalledWith({
         where: {
           userId: 'user1',
           OR: [{ brandId: customId }, { customMembershipId: customId }],
@@ -322,8 +300,8 @@ describe('/api/user/memberships', () => {
         isActive: true,
       };
       const updated = { ...existing, remindEnabled: true };
-      prisma.userMembership.findFirst.mockResolvedValue(existing);
-      prisma.userMembership.update.mockResolvedValue(updated);
+      models.UserMembership.first.mockResolvedValue(existing);
+      models.UserMembership.updateFirst.mockResolvedValue(updated);
 
       const request = new NextRequest(
         'http://localhost:3000/api/user/memberships',
@@ -341,10 +319,10 @@ describe('/api/user/memberships', () => {
 
       expect(response.status).toBe(200);
       expect(data.membership.remindEnabled).toBe(true);
-      expect(prisma.userMembership.findFirst).toHaveBeenCalledWith({
+      expect(models.UserMembership.first).toHaveBeenCalledWith({
         where: { userId: 'user1', customMembershipId: 'custom1' },
       });
-      expect(prisma.userMembership.update).toHaveBeenCalledWith({
+      expect(models.UserMembership.updateFirst).toHaveBeenCalledWith({
         where: { id: 'mem2' },
         data: { remindEnabled: true },
       });
@@ -364,7 +342,7 @@ describe('/api/user/memberships', () => {
 
       expect(response.status).toBe(400);
       expect(data.error).toMatch(/remindEnabled/);
-      expect(prisma.userMembership.update).not.toHaveBeenCalled();
+      expect(models.UserMembership.updateFirst).not.toHaveBeenCalled();
     });
 
     it('should return 400 when neither brandId nor customMembershipId is provided', async () => {
@@ -401,11 +379,11 @@ describe('/api/user/memberships', () => {
 
       expect(response.status).toBe(400);
       expect(data.error).toMatch(/not both/);
-      expect(prisma.userMembership.findFirst).not.toHaveBeenCalled();
+      expect(models.UserMembership.first).not.toHaveBeenCalled();
     });
 
     it('should return 404 when membership row does not exist', async () => {
-      prisma.userMembership.findFirst.mockResolvedValue(null);
+      models.UserMembership.first.mockResolvedValue(null);
 
       const request = new NextRequest(
         'http://localhost:3000/api/user/memberships',
@@ -423,7 +401,7 @@ describe('/api/user/memberships', () => {
 
       expect(response.status).toBe(404);
       expect(data.error).toBe('Membership not found');
-      expect(prisma.userMembership.update).not.toHaveBeenCalled();
+      expect(models.UserMembership.updateFirst).not.toHaveBeenCalled();
     });
 
     it('should return 401 when not authenticated', async () => {
@@ -448,12 +426,14 @@ describe('/api/user/memberships', () => {
     });
 
     it('should return 500 when prisma update fails', async () => {
-      prisma.userMembership.findFirst.mockResolvedValue({
+      models.UserMembership.first.mockResolvedValue({
         id: 'mem1',
         userId: 'user1',
         brandId: 'brand1',
       });
-      prisma.userMembership.update.mockRejectedValue(new Error('DB error'));
+      models.UserMembership.updateFirst.mockRejectedValue(
+        new Error('DB error')
+      );
 
       const request = new NextRequest(
         'http://localhost:3000/api/user/memberships',
@@ -474,7 +454,7 @@ describe('/api/user/memberships', () => {
 
   describe('GET remindEnabled', () => {
     it('should include remindEnabled on brand and custom memberships', async () => {
-      prisma.userMembership.findMany
+      models.UserMembership.all
         .mockResolvedValueOnce([
           {
             id: 'mem1',

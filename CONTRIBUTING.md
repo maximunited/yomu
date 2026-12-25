@@ -210,7 +210,7 @@ Reviewers will check for:
 - Update lockfile (`package-lock.json`)
 
 **Database Schema Changes:**
-- Create Prisma migration: `npx prisma7 migrate dev`
+- Create Prisma migration: `npm run prisma:contract`, then `npx prisma migration plan --name <what-changed>` (see `docs/PRISMA.md`)
 - Test migration on fresh database
 - Document migration in PR description
 - Consider backward compatibility

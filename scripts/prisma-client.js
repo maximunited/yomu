@@ -1,48 +1,35 @@
 /**
- * Prisma Client factory for Node.js scripts
- * Creates PrismaClient with PostgreSQL driver adapter
+ * Prisma 8 client factory for Node.js scripts.
+ * The app itself uses src/prisma/db.ts; both read the same emitted contract.
  */
 
-const { PrismaClient } = require('@prisma/client');
-const { PrismaPg } = require('@prisma/adapter-pg');
-const { Pool } = require('pg');
-
-let cachedPool;
-let cachedPrisma;
+let cachedDb;
 
 function createPrismaClient() {
-  const connectionString = process.env.DATABASE_URL;
+  const url = process.env.DATABASE_URL;
 
-  if (!connectionString) {
+  if (!url) {
     throw new Error(
       'DATABASE_URL environment variable is required. Please set it before running this script.'
     );
   }
 
-  if (!cachedPool) {
-    cachedPool = new Pool({ connectionString });
+  if (!cachedDb) {
+    // Loaded on use: seed.js pulls this file into the /api/seed bundle, which
+    // passes in its own client and never gets here
+    const { default: postgres } = require('@prisma/orm-postgres/runtime');
+    const { contractFromJson } = require('@prisma/orm-postgres/static');
+    const contractJson = require('../src/prisma/contract.json');
+    cachedDb = postgres({ contract: contractFromJson(contractJson), url });
   }
 
-  if (!cachedPrisma) {
-    const adapter = new PrismaPg(cachedPool);
-    cachedPrisma = new PrismaClient({ adapter });
-  }
-
-  return cachedPrisma;
+  return cachedDb;
 }
 
 async function disconnectPrisma() {
-  try {
-    if (cachedPrisma) {
-      await cachedPrisma.$disconnect();
-    }
-  } finally {
-    if (cachedPool) {
-      await cachedPool.end();
-    }
-    cachedPrisma = undefined;
-    cachedPool = undefined;
-  }
+  const db = cachedDb;
+  cachedDb = undefined;
+  await db?.close();
 }
 
 module.exports = {

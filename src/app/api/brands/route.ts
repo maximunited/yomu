@@ -1,28 +1,15 @@
 import { NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
+import { db } from '@/prisma/db';
 
 export async function GET() {
   try {
-    const brands = await prisma.brand.findMany({
-      where: {
-        isActive: true,
-      },
-      include: {
-        partnershipsFrom: {
-          include: {
-            brandB: true,
-          },
-        },
-        partnershipsTo: {
-          include: {
-            brandA: true,
-          },
-        },
-      },
-      orderBy: {
-        name: 'asc',
-      },
-    });
+    const brands = await db.orm.public.Brand.where({ isActive: true })
+      .include('partnershipsFrom', (partnership) =>
+        partnership.include('brandB')
+      )
+      .include('partnershipsTo', (partnership) => partnership.include('brandA'))
+      .orderBy((brand) => brand.name.asc())
+      .all();
 
     // Transform brands to include partner brands in a usable format
     const transformedBrands = brands.map((brand) => {

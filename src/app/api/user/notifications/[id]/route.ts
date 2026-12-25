@@ -1,11 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { getOrCreateUser } from '@/lib/clerk-user';
-import {
-  notificationInclude,
-  serializeNotification,
-} from '@/lib/notifications';
-import { prisma } from '@/lib/prisma';
+import { notificationsForUser } from '@/lib/notification-queries';
+import { serializeNotification } from '@/lib/notifications';
+import { db } from '@/prisma/db';
 
 export async function PATCH(
   request: NextRequest,
@@ -27,18 +25,15 @@ export async function PATCH(
     }
 
     const user = await getOrCreateUser(clerkUserId);
-    const result = await prisma.notification.updateMany({
-      where: { id, userId: user.id },
-      data: { isRead: true },
-    });
-    if (result.count === 0) {
+    const updatedCount = await db.orm.public.Notification.where({
+      id,
+      userId: user.id,
+    }).updateAndCount({ isRead: true });
+    if (updatedCount === 0) {
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }
 
-    const updated = await prisma.notification.findFirst({
-      where: { id, userId: user.id },
-      include: notificationInclude,
-    });
+    const updated = await notificationsForUser(user.id).where({ id }).first();
     if (!updated) {
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }
@@ -67,11 +62,12 @@ export async function DELETE(
 
     const { id } = await params;
     const user = await getOrCreateUser(clerkUserId);
-    const result = await prisma.notification.deleteMany({
-      where: { id, userId: user.id },
-    });
+    const deletedCount = await db.orm.public.Notification.where({
+      id,
+      userId: user.id,
+    }).deleteAndCount();
 
-    if (result.count === 0) {
+    if (deletedCount === 0) {
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }
 

@@ -1,3 +1,4 @@
+import { requireRow } from '../../../src/lib/require-row';
 import { disconnectE2EPrisma, getE2EPrisma } from './prisma-e2e';
 
 /** Stable names so the golden-path spec can assert without brittle IDs. */
@@ -25,7 +26,7 @@ export async function seedBenefitGoldenPath(userId: string): Promise<{
     throw new Error('seedBenefitGoldenPath: userId is required');
   }
 
-  const prisma = getE2EPrisma();
+  const db = getE2EPrisma();
 
   try {
     const activeBrand = await upsertBrand({
@@ -74,44 +75,41 @@ async function upsertBrand(input: {
   name: string;
   description: string;
 }): Promise<{ id: string }> {
-  const prisma = getE2EPrisma();
-  const existing = await prisma.brand.findMany({
-    where: { name: input.name },
-    orderBy: { createdAt: 'asc' },
-  });
+  const db = getE2EPrisma();
+  const existing = await db.orm.public.Brand.where({ name: input.name })
+    .orderBy((row) => row.createdAt.asc())
+    .all();
   // Parallel e2e workers may have created duplicates — keep oldest, drop rest
   if (existing.length > 1) {
     const [, ...dupes] = existing;
-    await prisma.brand.deleteMany({
-      where: { id: { in: dupes.map((b) => b.id) } },
-    });
+    await db.orm.public.Brand.where((row) =>
+      row.id.in(dupes.map((b) => b.id))
+    ).deleteAndCount();
   }
   const keep = existing[0];
   if (keep) {
-    return prisma.brand.update({
-      where: { id: keep.id },
-      data: {
-        description: input.description,
-        logoUrl: PLACEHOLDER_LOGO,
-        website: 'https://example.com/e2e-golden',
-        category: 'food',
-        isActive: true,
-        actionLabel: 'E2E',
-      },
-      select: { id: true },
-    });
+    return requireRow(
+      await db.orm.public.Brand.where({ id: keep.id })
+        .select('id')
+        .updateFirst({
+          description: input.description,
+          logoUrl: PLACEHOLDER_LOGO,
+          website: 'https://example.com/e2e-golden',
+          category: 'food',
+          isActive: true,
+          actionLabel: 'E2E',
+        }),
+      'Brand'
+    );
   }
-  return prisma.brand.create({
-    data: {
-      name: input.name,
-      description: input.description,
-      logoUrl: PLACEHOLDER_LOGO,
-      website: 'https://example.com/e2e-golden',
-      category: 'food',
-      isActive: true,
-      actionLabel: 'E2E',
-    },
-    select: { id: true },
+  return db.orm.public.Brand.select('id').create({
+    name: input.name,
+    description: input.description,
+    logoUrl: PLACEHOLDER_LOGO,
+    website: 'https://example.com/e2e-golden',
+    category: 'food',
+    isActive: true,
+    actionLabel: 'E2E',
   });
 }
 
@@ -122,10 +120,11 @@ async function upsertBenefit(input: {
   validityType: string;
   validityDuration: number;
 }): Promise<{ id: string }> {
-  const prisma = getE2EPrisma();
-  const existing = await prisma.benefit.findFirst({
-    where: { brandId: input.brandId, title: input.title },
-  });
+  const db = getE2EPrisma();
+  const existing = await db.orm.public.Benefit.where({
+    brandId: input.brandId,
+    title: input.title,
+  }).first();
   const data = {
     description: input.description,
     termsAndConditions: 'E2E fixture only — not a real brand benefit',
@@ -141,19 +140,17 @@ async function upsertBenefit(input: {
     lastChecked: null,
   };
   if (existing) {
-    return prisma.benefit.update({
-      where: { id: existing.id },
-      data,
-      select: { id: true },
-    });
+    return requireRow(
+      await db.orm.public.Benefit.where({ id: existing.id })
+        .select('id')
+        .updateFirst(data),
+      'Benefit'
+    );
   }
-  return prisma.benefit.create({
-    data: {
-      brandId: input.brandId,
-      title: input.title,
-      ...data,
-    },
-    select: { id: true },
+  return db.orm.public.Benefit.select('id').create({
+    brandId: input.brandId,
+    title: input.title,
+    ...data,
   });
 }
 
@@ -162,11 +159,9 @@ async function upsertMembership(
   brandId: string,
   remindEnabled: boolean
 ): Promise<void> {
-  const prisma = getE2EPrisma();
-  await prisma.userMembership.upsert({
-    where: {
-      userId_brandId: { userId, brandId },
-    },
+  const db = getE2EPrisma();
+  await db.orm.public.UserMembership.upsert({
+    conflictOn: ['userId', 'brandId'],
     create: {
       userId,
       brandId,

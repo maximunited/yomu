@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { getOrCreateUser } from '@/lib/clerk-user';
-import { prisma } from '@/lib/prisma';
+import { db } from '@/prisma/db';
+import { requireRow } from '@/lib/require-row';
 
 export type NotificationPreferences = {
   email: boolean;
@@ -32,15 +33,9 @@ export async function GET() {
     }
 
     const dbUser = await getOrCreateUser(clerkUserId);
-    const user = await prisma.user.findUnique({
-      where: { id: dbUser.id },
-      select: {
-        notifyEmail: true,
-        notifyPush: true,
-        notifySms: true,
-        phoneNumber: true,
-      },
-    });
+    const user = await db.orm.public.User.where({ id: dbUser.id })
+      .select('notifyEmail', 'notifyPush', 'notifySms', 'phoneNumber')
+      .first();
 
     if (!user) {
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
@@ -88,16 +83,12 @@ export async function PATCH(request: NextRequest) {
     }
 
     const dbUser = await getOrCreateUser(clerkUserId);
-    const updated = await prisma.user.update({
-      where: { id: dbUser.id },
-      data,
-      select: {
-        notifyEmail: true,
-        notifyPush: true,
-        notifySms: true,
-        phoneNumber: true,
-      },
-    });
+    const updated = requireRow(
+      await db.orm.public.User.where({ id: dbUser.id })
+        .select('notifyEmail', 'notifyPush', 'notifySms', 'phoneNumber')
+        .updateFirst(data),
+      'User'
+    );
 
     return NextResponse.json({ preferences: serializePrefs(updated) });
   } catch (error) {

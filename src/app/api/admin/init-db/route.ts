@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
+import { db } from '@/prisma/db';
 import { requireAdmin } from '@/lib/admin-auth';
 
 // Database initialization endpoint - creates all tables
@@ -34,7 +34,7 @@ export async function POST() {
     // Prisma doesn't support multiple statements in one call
     const sqlStatements = [
       // User table
-      `CREATE TABLE IF NOT EXISTS "User" (
+      db.raw.sql`CREATE TABLE IF NOT EXISTS "User" (
         "id" TEXT NOT NULL PRIMARY KEY,
         "name" TEXT,
         "email" TEXT UNIQUE,
@@ -49,7 +49,7 @@ export async function POST() {
       )`,
 
       // Account table
-      `CREATE TABLE IF NOT EXISTS "Account" (
+      db.raw.sql`CREATE TABLE IF NOT EXISTS "Account" (
         "id" TEXT NOT NULL PRIMARY KEY,
         "userId" TEXT NOT NULL,
         "type" TEXT NOT NULL,
@@ -67,7 +67,7 @@ export async function POST() {
       )`,
 
       // Session table
-      `CREATE TABLE IF NOT EXISTS "Session" (
+      db.raw.sql`CREATE TABLE IF NOT EXISTS "Session" (
         "id" TEXT NOT NULL PRIMARY KEY,
         "sessionToken" TEXT NOT NULL UNIQUE,
         "userId" TEXT NOT NULL,
@@ -76,7 +76,7 @@ export async function POST() {
       )`,
 
       // VerificationToken table
-      `CREATE TABLE IF NOT EXISTS "VerificationToken" (
+      db.raw.sql`CREATE TABLE IF NOT EXISTS "VerificationToken" (
         "identifier" TEXT NOT NULL,
         "token" TEXT NOT NULL UNIQUE,
         "expires" TIMESTAMP(3) NOT NULL,
@@ -84,7 +84,7 @@ export async function POST() {
       )`,
 
       // brands table
-      `CREATE TABLE IF NOT EXISTS "brands" (
+      db.raw.sql`CREATE TABLE IF NOT EXISTS "brands" (
         "id" TEXT NOT NULL PRIMARY KEY,
         "name" TEXT NOT NULL,
         "logoUrl" TEXT NOT NULL,
@@ -100,7 +100,7 @@ export async function POST() {
       )`,
 
       // brand_partnerships table
-      `CREATE TABLE IF NOT EXISTS "brand_partnerships" (
+      db.raw.sql`CREATE TABLE IF NOT EXISTS "brand_partnerships" (
         "id" TEXT NOT NULL PRIMARY KEY,
         "brandAId" TEXT NOT NULL,
         "brandBId" TEXT NOT NULL,
@@ -111,7 +111,7 @@ export async function POST() {
       )`,
 
       // benefits table
-      `CREATE TABLE IF NOT EXISTS "benefits" (
+      db.raw.sql`CREATE TABLE IF NOT EXISTS "benefits" (
         "id" TEXT NOT NULL PRIMARY KEY,
         "brandId" TEXT NOT NULL,
         "title" TEXT NOT NULL,
@@ -133,7 +133,7 @@ export async function POST() {
       )`,
 
       // custom_memberships table
-      `CREATE TABLE IF NOT EXISTS "custom_memberships" (
+      db.raw.sql`CREATE TABLE IF NOT EXISTS "custom_memberships" (
         "id" TEXT NOT NULL PRIMARY KEY,
         "userId" TEXT NOT NULL,
         "name" TEXT NOT NULL,
@@ -149,7 +149,7 @@ export async function POST() {
       )`,
 
       // custom_benefits table
-      `CREATE TABLE IF NOT EXISTS "custom_benefits" (
+      db.raw.sql`CREATE TABLE IF NOT EXISTS "custom_benefits" (
         "id" TEXT NOT NULL PRIMARY KEY,
         "customMembershipId" TEXT NOT NULL,
         "title" TEXT NOT NULL,
@@ -169,7 +169,7 @@ export async function POST() {
       )`,
 
       // user_memberships table
-      `CREATE TABLE IF NOT EXISTS "user_memberships" (
+      db.raw.sql`CREATE TABLE IF NOT EXISTS "user_memberships" (
         "id" TEXT NOT NULL PRIMARY KEY,
         "userId" TEXT NOT NULL,
         "brandId" TEXT,
@@ -186,7 +186,7 @@ export async function POST() {
       )`,
 
       // notifications table
-      `CREATE TABLE IF NOT EXISTS "notifications" (
+      db.raw.sql`CREATE TABLE IF NOT EXISTS "notifications" (
         "id" TEXT NOT NULL PRIMARY KEY,
         "userId" TEXT NOT NULL,
         "benefitId" TEXT,
@@ -202,7 +202,7 @@ export async function POST() {
       )`,
 
       // used_benefits table
-      `CREATE TABLE IF NOT EXISTS "used_benefits" (
+      db.raw.sql`CREATE TABLE IF NOT EXISTS "used_benefits" (
         "id" TEXT NOT NULL PRIMARY KEY,
         "userId" TEXT NOT NULL,
         "benefitId" TEXT NOT NULL,
@@ -216,7 +216,7 @@ export async function POST() {
       )`,
 
       // additional_birthdays (family / other DOBs)
-      `CREATE TABLE IF NOT EXISTS "additional_birthdays" (
+      db.raw.sql`CREATE TABLE IF NOT EXISTS "additional_birthdays" (
         "id" TEXT NOT NULL PRIMARY KEY,
         "userId" TEXT NOT NULL,
         "label" TEXT NOT NULL,
@@ -229,20 +229,27 @@ export async function POST() {
 
     // Execute each statement individually
     for (const sql of sqlStatements) {
-      await prisma.$executeRawUnsafe(sql);
+      await db.execute(sql.affectedCount().build());
     }
 
     // Additive upgrades for DBs created before verification/remind columns existed
     // (CREATE TABLE IF NOT EXISTS does not alter existing tables)
     const alterStatements = [
-      `ALTER TABLE "benefits" ADD COLUMN IF NOT EXISTS "lastChecked" TIMESTAMP(3)`,
-      `ALTER TABLE "benefits" ADD COLUMN IF NOT EXISTS "verified" BOOLEAN NOT NULL DEFAULT false`,
-      `ALTER TABLE "user_memberships" ADD COLUMN IF NOT EXISTS "remindEnabled" BOOLEAN NOT NULL DEFAULT true`,
-      `ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "notifyEmail" BOOLEAN NOT NULL DEFAULT true`,
-      `ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "notifyPush" BOOLEAN NOT NULL DEFAULT true`,
-      `ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "notifySms" BOOLEAN NOT NULL DEFAULT false`,
-      `ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "phoneNumber" TEXT`,
-      `CREATE TABLE IF NOT EXISTS "push_subscriptions" (
+      db.raw
+        .sql`ALTER TABLE "benefits" ADD COLUMN IF NOT EXISTS "lastChecked" TIMESTAMP(3)`,
+      db.raw
+        .sql`ALTER TABLE "benefits" ADD COLUMN IF NOT EXISTS "verified" BOOLEAN NOT NULL DEFAULT false`,
+      db.raw
+        .sql`ALTER TABLE "user_memberships" ADD COLUMN IF NOT EXISTS "remindEnabled" BOOLEAN NOT NULL DEFAULT true`,
+      db.raw
+        .sql`ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "notifyEmail" BOOLEAN NOT NULL DEFAULT true`,
+      db.raw
+        .sql`ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "notifyPush" BOOLEAN NOT NULL DEFAULT true`,
+      db.raw
+        .sql`ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "notifySms" BOOLEAN NOT NULL DEFAULT false`,
+      db.raw
+        .sql`ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "phoneNumber" TEXT`,
+      db.raw.sql`CREATE TABLE IF NOT EXISTS "push_subscriptions" (
         "id" TEXT NOT NULL PRIMARY KEY,
         "userId" TEXT NOT NULL,
         "endpoint" TEXT NOT NULL,
@@ -252,11 +259,13 @@ export async function POST() {
         "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
         CONSTRAINT "push_subscriptions_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE CASCADE ON UPDATE CASCADE
       )`,
-      `CREATE UNIQUE INDEX IF NOT EXISTS "push_subscriptions_endpoint_key" ON "push_subscriptions"("endpoint")`,
-      `CREATE INDEX IF NOT EXISTS "push_subscriptions_userId_idx" ON "push_subscriptions"("userId")`,
+      db.raw
+        .sql`CREATE UNIQUE INDEX IF NOT EXISTS "push_subscriptions_endpoint_key" ON "push_subscriptions"("endpoint")`,
+      db.raw
+        .sql`CREATE INDEX IF NOT EXISTS "push_subscriptions_userId_idx" ON "push_subscriptions"("userId")`,
     ];
     for (const sql of alterStatements) {
-      await prisma.$executeRawUnsafe(sql);
+      await db.execute(sql.affectedCount().build());
     }
 
     return NextResponse.json({

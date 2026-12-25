@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/admin-auth';
-import { prisma } from '@/lib/prisma';
+import { db } from '@/prisma/db';
+import { BENEFIT_FIELD_TYPES, findInvalidFields } from '@/lib/field-types';
+import { requireRow } from '@/lib/require-row';
 
 export async function GET(
   request: NextRequest,
@@ -11,12 +13,9 @@ export async function GET(
     if (!gate.ok) return gate.response;
 
     const { id } = await params;
-    const benefit = await prisma.benefit.findUnique({
-      where: { id },
-      include: {
-        brand: true,
-      },
-    });
+    const benefit = await db.orm.public.Benefit.where({ id })
+      .include('brand')
+      .first();
 
     if (!benefit) {
       return NextResponse.json({ message: 'benefitNotFound' }, { status: 404 });
@@ -43,9 +42,16 @@ export async function PATCH(
     const body = await request.json();
     const { id } = await params;
 
-    const updatedBenefit = await prisma.benefit.update({
-      where: { id },
-      data: {
+    const invalidFields = findInvalidFields(body, BENEFIT_FIELD_TYPES);
+    if (invalidFields.length > 0) {
+      return NextResponse.json(
+        { message: 'invalidFields', fields: invalidFields },
+        { status: 400 }
+      );
+    }
+
+    const updatedBenefit = requireRow(
+      await db.orm.public.Benefit.where({ id }).updateFirst({
         title: body.title,
         description: body.description,
         termsAndConditions: body.termsAndConditions,
@@ -70,8 +76,9 @@ export async function PATCH(
                 : null
               : undefined,
         updatedAt: new Date(),
-      },
-    });
+      }),
+      'Benefit'
+    );
 
     return NextResponse.json(updatedBenefit);
   } catch (error) {
@@ -94,14 +101,13 @@ export async function DELETE(
     const { id } = await params;
 
     // Delete related notifications first
-    await prisma.notification.deleteMany({
-      where: { benefitId: id },
-    });
+    await db.orm.public.Notification.where({ benefitId: id }).deleteAndCount();
 
     // Delete the benefit
-    await prisma.benefit.delete({
-      where: { id },
-    });
+    requireRow(
+      await db.orm.public.Benefit.where({ id }).deleteFirst(),
+      'Benefit'
+    );
 
     return NextResponse.json({ message: 'benefitDeletedSuccessfully' });
   } catch (error) {

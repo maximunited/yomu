@@ -159,28 +159,14 @@ jest.mock('@/lib/clerk-user', () => ({
   ),
 }));
 
-// Mock Prisma
-jest.mock('@/lib/prisma', () => ({
-  prisma: {
-    user: {
-      findUnique: jest.fn(),
-      findFirst: jest.fn(),
-      update: jest.fn(),
-      create: jest.fn(),
-    },
-    benefit: {
-      findMany: jest.fn(),
-      findUnique: jest.fn(),
-    },
-    brand: {
-      findMany: jest.fn(),
-      findUnique: jest.fn(),
-    },
-    userMembership: {
-      findMany: jest.fn(),
-    },
-  },
+// Mock the Prisma client (see tests/utils/mock-db.ts)
+jest.mock('@/prisma/db', () => ({
+  db: jest.requireActual('./tests/utils/mock-db').createMockDb(),
 }));
+jest.mock(
+  '@prisma/orm-postgres/orm-client',
+  () => jest.requireActual('./tests/utils/mock-db').mockOperators
+);
 
 // Global test utilities
 // Provide a basic fetch mock

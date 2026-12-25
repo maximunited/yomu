@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
+import { db } from '@/prisma/db';
 import { requireAdmin } from '@/lib/admin-auth';
 
 export async function GET(_request: NextRequest) {
@@ -9,14 +9,12 @@ export async function GET(_request: NextRequest) {
   try {
     console.log('=== Testing users in database ===');
 
-    const users = await prisma.user.findMany({
-      select: {
-        id: true,
-        email: true,
-        name: true,
-        createdAt: true,
-      },
-    });
+    const users = await db.orm.public.User.select(
+      'id',
+      'email',
+      'name',
+      'createdAt'
+    ).all();
 
     console.log(`Found ${users.length} users:`, users);
 

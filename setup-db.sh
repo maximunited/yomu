@@ -7,11 +7,8 @@ set -euo pipefail
 echo "📥 Pulling environment variables..."
 vercel env pull .env.local --yes
 
-echo "🔧 Generating Prisma client..."
-npx prisma7 generate
-
-echo "🗄️ Pushing schema to database..."
-npx prisma7 db push
+echo "🗄️ Applying migrations..."
+npm run db:migrate
 
 echo "🌱 Seeding database..."
 npm run db:seed

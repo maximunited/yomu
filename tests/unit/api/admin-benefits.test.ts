@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import * as prismaClient from '@/lib/prisma';
+import { getMockDb } from '../../utils/mock-db';
 import { GET as GET_LIST, POST } from '@/app/api/admin/benefits/route';
 
 jest.mock('@/lib/admin-auth', () => ({
@@ -7,11 +7,8 @@ jest.mock('@/lib/admin-auth', () => ({
     Promise.resolve({ ok: true, userId: 'user_admin' })
   ),
 }));
-jest.mock('@/lib/prisma', () => ({
-  prisma: { benefit: { findMany: jest.fn(), create: jest.fn() } },
-}));
-
 describe('/api/admin/benefits', () => {
+  const { models } = getMockDb();
   const { requireAdmin } = require('@/lib/admin-auth');
 
   beforeEach(() => {
@@ -19,9 +16,7 @@ describe('/api/admin/benefits', () => {
   });
 
   it('GET returns all benefits', async () => {
-    (prismaClient.prisma.benefit.findMany as jest.Mock).mockResolvedValueOnce([
-      { id: 'x1' },
-    ]);
+    models.Benefit.all.mockResolvedValueOnce([{ id: 'x1' }]);
     const res = await GET_LIST();
     const json = await res.json();
     expect(res.status).toBe(200);
@@ -29,7 +24,7 @@ describe('/api/admin/benefits', () => {
   });
 
   it('POST creates a benefit', async () => {
-    (prismaClient.prisma.benefit.create as jest.Mock).mockResolvedValueOnce({
+    models.Benefit.create.mockResolvedValueOnce({
       id: 'new1',
     });
     const req = new Request('http://localhost', {
@@ -48,6 +43,23 @@ describe('/api/admin/benefits', () => {
     const json = await res.json();
     expect(res.status).toBe(201);
     expect(json).toEqual({ id: 'new1' });
+  });
+
+  it('POST rejects wrongly typed fields without writing', async () => {
+    models.Benefit.create.mockClear();
+    const res = await POST(
+      new Request('http://localhost', {
+        method: 'POST',
+        body: JSON.stringify({
+          title: 'T',
+          isFree: 'yes',
+          validityDuration: '7',
+        }),
+      } as any) as any
+    );
+    expect(res.status).toBe(400);
+    expect((await res.json()).fields).toEqual(['validityDuration', 'isFree']);
+    expect(models.Benefit.create).not.toHaveBeenCalled();
   });
 
   it('returns 401 when unauthenticated', async () => {

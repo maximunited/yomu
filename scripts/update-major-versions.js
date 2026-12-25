@@ -7,7 +7,6 @@ console.log('🚀 Updating major versions of remaining packages...\n');
 const packages = [
   '@commitlint/cli@latest',
   '@commitlint/config-conventional@latest',
-  '@prisma/client@latest',
   'prisma@latest',
   '@types/node@latest',
   'lucide-react@latest',
@@ -27,13 +26,13 @@ try {
 
   console.log('\n✅ Packages installed!\n');
 
-  console.log('Step 2: Regenerating Prisma client...');
-  execSync('npx prisma7 generate', {
+  console.log('Step 2: Re-emitting Prisma contract...');
+  execSync('npm run prisma:contract', {
     encoding: 'utf-8',
     stdio: 'inherit',
   });
 
-  console.log('\n✅ Prisma client regenerated!\n');
+  console.log('\n✅ Prisma contract re-emitted!\n');
 
   console.log('Step 3: Running build...');
   try {

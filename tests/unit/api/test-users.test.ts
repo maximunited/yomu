@@ -1,14 +1,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
+import { getMockDb } from '../../utils/mock-db';
 import { NextRequest } from 'next/server';
 import { GET } from '@/app/api/test-users/route';
-
-jest.mock('@/lib/prisma', () => ({
-  prisma: {
-    user: {
-      findMany: jest.fn(),
-    },
-  },
-}));
 
 jest.mock('@/lib/admin-auth', () => ({
   requireAdmin: jest.fn(),
@@ -19,7 +12,7 @@ const createMockRequest = () => {
 };
 
 describe('/api/test-users', () => {
-  const mockPrisma = require('@/lib/prisma').prisma;
+  const { models } = getMockDb();
   const { requireAdmin } = require('@/lib/admin-auth');
 
   beforeEach(() => {
@@ -36,7 +29,7 @@ describe('/api/test-users', () => {
 
     const response = await GET(createMockRequest());
     expect(response.status).toBe(401);
-    expect(mockPrisma.user.findMany).not.toHaveBeenCalled();
+    expect(models.User.all).not.toHaveBeenCalled();
   });
 
   it('should return 403 when authenticated but not admin', async () => {
@@ -48,7 +41,7 @@ describe('/api/test-users', () => {
 
     const response = await GET(createMockRequest());
     expect(response.status).toBe(403);
-    expect(mockPrisma.user.findMany).not.toHaveBeenCalled();
+    expect(models.User.all).not.toHaveBeenCalled();
   });
 
   it('should return success response with users list', async () => {
@@ -67,7 +60,7 @@ describe('/api/test-users', () => {
       },
     ];
 
-    mockPrisma.user.findMany.mockResolvedValue(mockUsers);
+    models.User.all.mockResolvedValue(mockUsers);
 
     const consoleSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
 
@@ -85,7 +78,7 @@ describe('/api/test-users', () => {
       })),
     });
 
-    expect(mockPrisma.user.findMany).toHaveBeenCalledWith({
+    expect(models.User.all).toHaveBeenCalledWith({
       select: {
         id: true,
         email: true,
@@ -103,7 +96,7 @@ describe('/api/test-users', () => {
   });
 
   it('should return success response with empty users list', async () => {
-    mockPrisma.user.findMany.mockResolvedValue([]);
+    models.User.all.mockResolvedValue([]);
 
     const consoleSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
 
@@ -125,7 +118,7 @@ describe('/api/test-users', () => {
 
   it('should return error response when database query fails', async () => {
     const mockError = new Error('Database query failed');
-    mockPrisma.user.findMany.mockRejectedValue(mockError);
+    models.User.all.mockRejectedValue(mockError);
 
     const consoleSpy = jest
       .spyOn(console, 'error')
@@ -148,7 +141,7 @@ describe('/api/test-users', () => {
   });
 
   it('should handle non-Error exceptions', async () => {
-    mockPrisma.user.findMany.mockRejectedValue('String error');
+    models.User.all.mockRejectedValue('String error');
 
     const consoleSpy = jest
       .spyOn(console, 'error')
@@ -169,12 +162,12 @@ describe('/api/test-users', () => {
   });
 
   it('should call findMany with correct select fields', async () => {
-    mockPrisma.user.findMany.mockResolvedValue([]);
+    models.User.all.mockResolvedValue([]);
 
     const request = createMockRequest();
     await GET(request);
 
-    expect(mockPrisma.user.findMany).toHaveBeenCalledWith({
+    expect(models.User.all).toHaveBeenCalledWith({
       select: {
         id: true,
         email: true,

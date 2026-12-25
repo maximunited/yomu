@@ -70,7 +70,7 @@ YomU is a Next.js 16 application designed for mobile-first birthday benefits agg
 
 ```
 ┌─────────────────────────────────┐
-│   Prisma 7 ORM                  │
+│   Prisma 8 ORM                  │
 │   ├── PostgreSQL Driver         │
 │   ├── Type-safe Client          │
 │   ├── Schema Migrations         │
@@ -271,10 +271,8 @@ on:
 Git Push → GitHub → Vercel Webhook → Build → Deploy
                                        ↓
                               1. npm install
-                              2. npx prisma7 generate
-                              3. npm run build
-                              4. npx prisma7 migrate deploy
-                              5. Deploy to Edge Network
+                              2. npm run build
+                              3. Deploy to Edge Network
 ```
 
 **Environment Variables (Vercel Dashboard):**
@@ -327,7 +325,7 @@ src/
 ├── lib/                     # Core Utilities
 │   ├── auth.ts              # NextAuth configuration
 │   ├── benefit-validation.ts
-│   ├── prisma.ts            # Prisma client
+│   ├── require-row.ts       # Throw when an update/delete matched nothing
 │   └── utils.ts
 ├── types/                   # TypeScript types
 └── i18n/                    # Internationalization
@@ -371,7 +369,7 @@ src/
 // src/app/dashboard/page.tsx
 export default async function DashboardPage() {
   // Can directly access database
-  const benefits = await prisma.benefit.findMany();
+  const benefits = await db.orm.public.Benefit.all();
   return <BenefitsList benefits={benefits} />;
 }
 ```
@@ -424,13 +422,14 @@ User ──< UsedBenefit >── Benefit
 
 **Development:**
 ```bash
-npx prisma7 db push  # Prototype schema changes
+npm run prisma:contract                      # After editing schema.prisma
+npx prisma migration plan --name add-field   # Create migration
+npm run db:migrate                           # Apply it locally
 ```
 
 **Production:**
 ```bash
-npx prisma7 migrate dev    # Create migration
-npx prisma7 migrate deploy # Apply to production
+npm run db:migrate  # Run by hand before deploying; Vercel builds do not migrate
 ```
 
 **Seeding:**
@@ -503,9 +502,7 @@ GitHub Repository
 ┌─────────────────────────┐
 │  Vercel Build           │
 │  ├── Install deps       │
-│  ├── Prisma generate    │
 │  ├── Next.js build      │
-│  ├── Prisma migrate     │
 │  └── Deploy to Edge     │
 └────┬────────────────────┘
      │ Deployment URL
@@ -531,7 +528,6 @@ Production (https://yomu.vercel.app)
 
 **Deployment (Vercel):**
 - ✅ Dependencies install
-- ✅ Prisma client generates
 - ✅ Next.js builds without errors
 - ✅ Database migrations apply cleanly
 
@@ -543,14 +539,10 @@ Production (https://yomu.vercel.app)
 
 ```typescript
 // Good: Select only needed fields
-const users = await prisma.user.findMany({
-  select: { id: true, name: true, email: true }
-});
+const users = await db.orm.public.User.select('id', 'name', 'email').all();
 
 // Bad: Fetch all fields and relations
-const users = await prisma.user.findMany({
-  include: { sessions: true, accounts: true }
-});
+const users = await db.orm.public.User.include('memberships').include('notifications').all();
 ```
 
 ### Caching Strategy

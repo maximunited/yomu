@@ -36,8 +36,8 @@ const customJestConfig = {
     '!src/app/layout.tsx',
     // exclude middleware that's tested separately
     '!src/middleware.ts',
-    // exclude Prisma client setup (infrastructure code, globally mocked for tests)
-    '!src/lib/prisma.ts',
+    // exclude generated Prisma files
+    '!src/prisma/contract.*',
   ],
   testMatch: ['**/tests/unit/**/*.[jt]s?(x)'],
   coveragePathIgnorePatterns: ['/node_modules/', '/.next/', '/coverage/'],

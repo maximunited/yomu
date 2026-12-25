@@ -158,11 +158,8 @@ podman-compose down -v
 ### Initialize Database
 
 ```bash
-# Run database migrations
-docker-compose exec app npx prisma7 migrate deploy
-
-# Seed the database
-docker-compose exec app node scripts/seed.js
+# Migrate and seed. Uses the dev image: the production image has no CLI or scripts
+./scripts/docker-setup.sh init-db
 ```
 
 ### Backup Database
@@ -204,7 +201,7 @@ cat ./backup/yomu_YYYYMMDD_HHMMSS.sql | docker-compose exec -T db psql -U yomu y
 
    ```bash
    docker-compose exec app-dev npm run test
-   docker-compose exec app-dev npx prisma7 studio
+   docker-compose exec app-dev npx prisma studio
    ```
 
 ### Hot Reload
@@ -236,8 +233,8 @@ Changes to your code will automatically trigger hot reload.
 3. **Initialize database**:
 
    ```bash
-   docker-compose exec app npx prisma7 migrate deploy
-   docker-compose exec app node scripts/seed.js
+   docker-compose --profile dev run --rm app-dev npm run db:migrate
+   docker-compose --profile dev run --rm app-dev node scripts/seed.js
    ```
 
 ### Dev Using Podman
@@ -257,8 +254,8 @@ Changes to your code will automatically trigger hot reload.
 3. **Initialize database**:
 
    ```bash
-   podman-compose exec app npx prisma7 migrate deploy
-   podman-compose exec app node scripts/seed.js
+   podman-compose --profile dev run --rm app-dev npm run db:migrate
+   podman-compose --profile dev run --rm app-dev node scripts/seed.js
    ```
 
 ## Troubleshooting

@@ -15,17 +15,7 @@ jest.mock('@/lib/clerk-user', () => ({
   ),
 }));
 
-// Mock Prisma
-jest.mock('@/lib/prisma', () => ({
-  prisma: {
-    user: {
-      findFirst: jest.fn(),
-      findUnique: jest.fn(),
-      update: jest.fn(),
-    },
-  },
-}));
-
+import { getMockDb } from '../../utils/mock-db';
 import { GET, PUT } from '@/app/api/user/profile/route';
 /* eslint-disable @typescript-eslint/no-require-imports */
 import { NextRequest } from 'next/server';
@@ -33,7 +23,7 @@ import { auth } from '@clerk/nextjs/server';
 import { getOrCreateUser } from '@/lib/clerk-user';
 
 describe('/api/user/profile', () => {
-  const { prisma } = require('@/lib/prisma');
+  const { models } = getMockDb();
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -62,7 +52,7 @@ describe('/api/user/profile', () => {
         profilePicture: 'https://example.com/profile.jpg',
       };
 
-      prisma.user.findUnique.mockResolvedValue(mockUser);
+      models.User.first.mockResolvedValue(mockUser);
 
       const consoleSpy = jest
         .spyOn(console, 'log')
@@ -84,7 +74,7 @@ describe('/api/user/profile', () => {
       );
       expect(consoleSpy).toHaveBeenCalledWith('Profile loaded successfully');
 
-      expect(prisma.user.findUnique).toHaveBeenCalledWith({
+      expect(models.User.first).toHaveBeenCalledWith({
         where: { id: 'session-user-id' },
         select: {
           id: true,
@@ -93,6 +83,8 @@ describe('/api/user/profile', () => {
           dateOfBirth: true,
           anniversaryDate: true,
           profilePicture: true,
+        },
+        include: {
           additionalBirthdays: {
             orderBy: { createdAt: 'asc' },
             select: {
@@ -119,7 +111,7 @@ describe('/api/user/profile', () => {
     });
 
     it('should return 404 when user not found', async () => {
-      prisma.user.findUnique.mockResolvedValue(null);
+      models.User.first.mockResolvedValue(null);
 
       const request = new NextRequest('http://localhost:3000/api/user/profile');
       const response = await GET(request);
@@ -132,7 +124,7 @@ describe('/api/user/profile', () => {
     it('should handle database errors', async () => {
       const mockError = new Error('Database connection failed');
 
-      prisma.user.findUnique.mockRejectedValue(mockError);
+      models.User.first.mockRejectedValue(mockError);
 
       const consoleSpy = jest
         .spyOn(console, 'error')
@@ -173,7 +165,7 @@ describe('/api/user/profile', () => {
         profilePicture: 'https://example.com/new-profile.jpg',
       };
 
-      prisma.user.update.mockResolvedValue(mockUpdatedUser);
+      models.User.updateFirst.mockResolvedValue(mockUpdatedUser);
 
       const consoleSpy = jest
         .spyOn(console, 'log')
@@ -206,7 +198,7 @@ describe('/api/user/profile', () => {
       );
       expect(consoleSpy).toHaveBeenCalledWith('Profile updated successfully');
 
-      expect(prisma.user.update).toHaveBeenCalledWith({
+      expect(models.User.updateFirst).toHaveBeenCalledWith({
         where: { id: 'session-user-id' },
         data: {
           name: 'Updated Name',
@@ -232,7 +224,7 @@ describe('/api/user/profile', () => {
         profilePicture: null,
       };
 
-      prisma.user.update.mockResolvedValue(mockUpdatedUser);
+      models.User.updateFirst.mockResolvedValue(mockUpdatedUser);
 
       const request = new NextRequest(
         'http://localhost:3000/api/user/profile',
@@ -247,7 +239,7 @@ describe('/api/user/profile', () => {
       expect(response.status).toBe(200);
       expect(data.user.name).toBe('Updated Name Only');
 
-      expect(prisma.user.update).toHaveBeenCalledWith({
+      expect(models.User.updateFirst).toHaveBeenCalledWith({
         where: { id: 'session-user-id' },
         data: {
           name: 'Updated Name Only',
@@ -266,7 +258,7 @@ describe('/api/user/profile', () => {
         anniversaryDate: null,
         profilePicture: null,
       };
-      prisma.user.update.mockResolvedValue(mockUpdatedUser);
+      models.User.updateFirst.mockResolvedValue(mockUpdatedUser);
 
       const request = new NextRequest(
         'http://localhost:3000/api/user/profile',
@@ -281,7 +273,7 @@ describe('/api/user/profile', () => {
       );
       const response = await PUT(request);
       expect(response.status).toBe(200);
-      expect(prisma.user.update).toHaveBeenCalledWith({
+      expect(models.User.updateFirst).toHaveBeenCalledWith({
         where: { id: 'session-user-id' },
         data: {
           name: 'Test User',
@@ -301,7 +293,7 @@ describe('/api/user/profile', () => {
         anniversaryDate: new Date('2020-06-15'),
         profilePicture: 'data:image/png;base64,abc',
       };
-      prisma.user.update.mockResolvedValue(mockUpdatedUser);
+      models.User.updateFirst.mockResolvedValue(mockUpdatedUser);
 
       const request = new NextRequest(
         'http://localhost:3000/api/user/profile',
@@ -315,7 +307,7 @@ describe('/api/user/profile', () => {
       );
       const response = await PUT(request);
       expect(response.status).toBe(200);
-      expect(prisma.user.update).toHaveBeenCalledWith({
+      expect(models.User.updateFirst).toHaveBeenCalledWith({
         where: { id: 'session-user-id' },
         data: {
           name: undefined,
@@ -334,7 +326,7 @@ describe('/api/user/profile', () => {
         anniversaryDate: new Date('2020-06-15'),
         profilePicture: 'data:image/png;base64,xyz',
       };
-      prisma.user.update.mockResolvedValue(mockUpdatedUser);
+      models.User.updateFirst.mockResolvedValue(mockUpdatedUser);
 
       const request = new NextRequest(
         'http://localhost:3000/api/user/profile',
@@ -347,7 +339,7 @@ describe('/api/user/profile', () => {
       );
       const response = await PUT(request);
       expect(response.status).toBe(200);
-      expect(prisma.user.update).toHaveBeenCalledWith({
+      expect(models.User.updateFirst).toHaveBeenCalledWith({
         where: { id: 'session-user-id' },
         data: {
           name: undefined,
@@ -378,7 +370,7 @@ describe('/api/user/profile', () => {
       const updateData = { name: 'Test Update' };
       const mockError = new Error('Update failed');
 
-      prisma.user.update.mockRejectedValue(mockError);
+      models.User.updateFirst.mockRejectedValue(mockError);
 
       const consoleSpy = jest
         .spyOn(console, 'error')
@@ -410,7 +402,7 @@ describe('/api/user/profile', () => {
     it('should handle non-Error exceptions', async () => {
       const updateData = { name: 'Test Update' };
 
-      prisma.user.update.mockRejectedValue('String error');
+      models.User.updateFirst.mockRejectedValue('String error');
 
       const consoleSpy = jest
         .spyOn(console, 'error')
@@ -448,7 +440,7 @@ describe('/api/user/profile', () => {
         profilePicture: 'data:image/png;base64,test',
       };
 
-      prisma.user.update.mockResolvedValue(mockUpdatedUser);
+      models.User.updateFirst.mockResolvedValue(mockUpdatedUser);
 
       const consoleSpy = jest
         .spyOn(console, 'log')

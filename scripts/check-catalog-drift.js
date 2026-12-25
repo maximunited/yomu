@@ -40,21 +40,19 @@ function parseArgs(argv) {
 
 async function loadDbCatalog() {
   const { createPrismaClient, disconnectPrisma } = require('./prisma-client');
-  const prisma = createPrismaClient();
+  const db = createPrismaClient();
   try {
-    const brands = await prisma.brand.findMany({
-      select: { name: true },
-      orderBy: { name: 'asc' },
-    });
-    const benefits = await prisma.benefit.findMany({
-      select: {
-        title: true,
-        termsUrl: true,
-        verified: true,
-        lastChecked: true,
-        brand: { select: { name: true } },
-      },
-    });
+    const brands = await db.orm.public.Brand.select('name')
+      .orderBy((row) => row.name.asc())
+      .all();
+    const benefits = await db.orm.public.Benefit.select(
+      'title',
+      'termsUrl',
+      'verified',
+      'lastChecked'
+    )
+      .include('brand', (brand) => brand.select('name'))
+      .all();
     return {
       brands,
       benefits: benefits.map((b) => ({

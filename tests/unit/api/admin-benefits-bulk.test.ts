@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import * as prismaClient from '@/lib/prisma';
+import { getMockDb } from '../../utils/mock-db';
 import { PATCH } from '@/app/api/admin/benefits/bulk/route';
 
 jest.mock('@/lib/admin-auth', () => ({
@@ -10,11 +10,8 @@ jest.mock('@/lib/admin-auth', () => ({
 jest.mock('@/lib/monitoring', () => ({
   captureException: jest.fn(() => Promise.resolve()),
 }));
-jest.mock('@/lib/prisma', () => ({
-  prisma: { benefit: { updateMany: jest.fn() } },
-}));
-
 describe('/api/admin/benefits/bulk', () => {
+  const { models } = getMockDb();
   const { requireAdmin } = require('@/lib/admin-auth');
 
   beforeEach(() => {
@@ -46,9 +43,7 @@ describe('/api/admin/benefits/bulk', () => {
   });
 
   it('bulk verifies and sets lastChecked', async () => {
-    (prismaClient.prisma.benefit.updateMany as jest.Mock).mockResolvedValueOnce(
-      { count: 2 }
-    );
+    models.Benefit.updateAndCount.mockResolvedValueOnce(2);
     const req = new Request('http://localhost', {
       method: 'PATCH',
       body: JSON.stringify({ ids: ['b1', 'b2'], verified: true }),
@@ -59,7 +54,7 @@ describe('/api/admin/benefits/bulk', () => {
     expect(json.updated).toBe(2);
     expect(json.verified).toBe(true);
     expect(json.lastChecked).toBeTruthy();
-    expect(prismaClient.prisma.benefit.updateMany).toHaveBeenCalledWith(
+    expect(models.Benefit.updateAndCount).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: { in: ['b1', 'b2'] } },
         data: expect.objectContaining({ verified: true }),
@@ -68,9 +63,7 @@ describe('/api/admin/benefits/bulk', () => {
   });
 
   it('bulk unverifies and clears lastChecked', async () => {
-    (prismaClient.prisma.benefit.updateMany as jest.Mock).mockResolvedValueOnce(
-      { count: 1 }
-    );
+    models.Benefit.updateAndCount.mockResolvedValueOnce(1);
     const req = new Request('http://localhost', {
       method: 'PATCH',
       body: JSON.stringify({ ids: ['b1'], verified: false }),

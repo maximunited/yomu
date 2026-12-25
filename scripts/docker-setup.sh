@@ -119,14 +119,14 @@ stop_services() {
 # Initialize database
 init_database() {
     print_status "Initializing database..."
-    print_status "Generating Prisma client..."
-    "${COMPOSE_CMD_ARRAY[@]}" exec app npx prisma7 generate
+    # The production image has no Prisma CLI or scripts, so use the dev image
+    local tools=("${COMPOSE_CMD_ARRAY[@]}" --profile dev run --rm --build app-dev)
 
     print_status "Applying database schema..."
-    "${COMPOSE_CMD_ARRAY[@]}" exec app npx prisma7 db push --accept-data-loss
+    "${tools[@]}" npm run db:migrate
 
     print_status "Seeding database..."
-    "${COMPOSE_CMD_ARRAY[@]}" exec app node scripts/seed.js
+    "${tools[@]}" node scripts/seed.js
 
     print_success "Database initialized successfully"
 }

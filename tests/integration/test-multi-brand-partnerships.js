@@ -1,9 +1,10 @@
+const { and, or } = require('@prisma/orm-postgres/orm-client');
 const {
   createPrismaClient,
   disconnectPrisma,
 } = require('../../scripts/prisma-client');
 
-const prisma = createPrismaClient();
+const db = createPrismaClient();
 
 async function testMultiBrandPartnerships() {
   try {
@@ -11,12 +12,12 @@ async function testMultiBrandPartnerships() {
 
     // 1. Current partnership analysis
     console.log('1️⃣ Current partnerships:');
-    const partnerships = await prisma.brandPartnership.findMany({
-      include: {
-        brandA: { select: { name: true, category: true } },
-        brandB: { select: { name: true, category: true } },
-      },
-    });
+    const partnerships = await db.orm.public.BrandPartnership.include(
+      'brandA',
+      (brandA) => brandA.select('name', 'category')
+    )
+      .include('brandB', (brandB) => brandB.select('name', 'category'))
+      .all();
 
     partnerships.forEach((p) => {
       console.log(`  ${p.brandA.name} ↔ ${p.brandB.name}`);
@@ -29,15 +30,15 @@ async function testMultiBrandPartnerships() {
     );
 
     // Find the brands
-    const kfc = await prisma.brand.findFirst({
-      where: { name: { contains: 'KFC' } },
-    });
-    const mcdonalds = await prisma.brand.findFirst({
-      where: { name: { contains: 'McDonald' } },
-    });
-    const buckaroo = await prisma.brand.findFirst({
-      where: { name: { contains: 'באקרו' } },
-    });
+    const kfc = await db.orm.public.Brand.where((row) =>
+      row.name.like('%KFC%')
+    ).first();
+    const mcdonalds = await db.orm.public.Brand.where((row) =>
+      row.name.like('%McDonald%')
+    ).first();
+    const buckaroo = await db.orm.public.Brand.where((row) =>
+      row.name.like('%באקרו%')
+    ).first();
 
     if (!kfc || !mcdonalds || !buckaroo) {
       console.log('❌ Could not find all required brands');
@@ -53,14 +54,13 @@ async function testMultiBrandPartnerships() {
     );
 
     // Check for existing partnerships to avoid duplicates
-    const existingPartnerships = await prisma.brandPartnership.findMany({
-      where: {
-        OR: [
-          { brandAId: { in: [kfc.id, mcdonalds.id, buckaroo.id] } },
-          { brandBId: { in: [kfc.id, mcdonalds.id, buckaroo.id] } },
-        ],
-      },
-    });
+    const existingPartnerships = await db.orm.public.BrandPartnership.where(
+      (row) =>
+        or(
+          row.brandAId.in([kfc.id, mcdonalds.id, buckaroo.id]),
+          row.brandBId.in([kfc.id, mcdonalds.id, buckaroo.id])
+        )
+    ).all();
 
     // Create partnerships if they don't exist
     const partnershipsToCreate = [];
@@ -103,7 +103,7 @@ async function testMultiBrandPartnerships() {
 
     // Create the partnerships
     for (const partnership of partnershipsToCreate) {
-      await prisma.brandPartnership.create({ data: partnership });
+      await db.orm.public.BrandPartnership.create(partnership);
       console.log(`  ✅ Created partnership between brands`);
     }
 
@@ -117,37 +117,32 @@ async function testMultiBrandPartnerships() {
     );
 
     // Get test user
-    const testUser = await prisma.user.findFirst();
+    const testUser = await db.orm.public.User.first();
     if (!testUser) {
       console.log('❌ No test user found');
       return;
     }
 
     // Clear existing memberships for clean test
-    await prisma.userMembership.deleteMany({
-      where: { userId: testUser.id },
-    });
+    await db.orm.public.UserMembership.where({
+      userId: testUser.id,
+    }).deleteAndCount();
 
     // Simulate API membership creation logic for KFC
-    const brand = await prisma.brand.findUnique({
-      where: { id: kfc.id },
-      include: {
-        partnershipsFrom: {
-          include: { brandB: true },
-        },
-        partnershipsTo: {
-          include: { brandA: true },
-        },
-      },
-    });
+    const brand = await db.orm.public.Brand.where({ id: kfc.id })
+      .include('partnershipsFrom', (partnershipsFrom) =>
+        partnershipsFrom.include('brandB')
+      )
+      .include('partnershipsTo', (partnershipsTo) =>
+        partnershipsTo.include('brandA')
+      )
+      .first();
 
     // Create main membership
-    await prisma.userMembership.create({
-      data: {
-        userId: testUser.id,
-        brandId: brand.id,
-        isActive: true,
-      },
+    await db.orm.public.UserMembership.create({
+      userId: testUser.id,
+      brandId: brand.id,
+      isActive: true,
     });
     console.log(`  ✅ Created membership for ${brand.name}`);
 
@@ -162,12 +157,10 @@ async function testMultiBrandPartnerships() {
 
     // Create partner memberships
     for (const partnerBrand of partnerBrands) {
-      await prisma.userMembership.create({
-        data: {
-          userId: testUser.id,
-          brandId: partnerBrand.id,
-          isActive: true,
-        },
+      await db.orm.public.UserMembership.create({
+        userId: testUser.id,
+        brandId: partnerBrand.id,
+        isActive: true,
       });
       console.log(
         `  ✅ Auto-created partnership membership for ${partnerBrand.name}`
@@ -177,15 +170,12 @@ async function testMultiBrandPartnerships() {
     // 4. Verify the results
     console.log('\n4️⃣ Verification:');
 
-    const finalMemberships = await prisma.userMembership.findMany({
-      where: {
-        userId: testUser.id,
-        isActive: true,
-      },
-      include: {
-        brand: { select: { name: true, category: true } },
-      },
-    });
+    const finalMemberships = await db.orm.public.UserMembership.where({
+      userId: testUser.id,
+      isActive: true,
+    })
+      .include('brand', (brand) => brand.select('name', 'category'))
+      .all();
 
     console.log(
       `User ${testUser.name} now has ${finalMemberships.length} active memberships:`
@@ -198,13 +188,16 @@ async function testMultiBrandPartnerships() {
     console.log('\n5️⃣ Partnership discovery for each brand:');
 
     for (const membership of finalMemberships) {
-      const brandWithPartners = await prisma.brand.findUnique({
-        where: { id: membership.brandId },
-        include: {
-          partnershipsFrom: { include: { brandB: { select: { name: true } } } },
-          partnershipsTo: { include: { brandA: { select: { name: true } } } },
-        },
-      });
+      const brandWithPartners = await db.orm.public.Brand.where({
+        id: membership.brandId,
+      })
+        .include('partnershipsFrom', (partnershipsFrom) =>
+          partnershipsFrom.include('brandB', (brandB) => brandB.select('name'))
+        )
+        .include('partnershipsTo', (partnershipsTo) =>
+          partnershipsTo.include('brandA', (brandA) => brandA.select('name'))
+        )
+        .first();
 
       const partners = [];
       brandWithPartners.partnershipsFrom.forEach((p) =>
@@ -222,48 +215,51 @@ async function testMultiBrandPartnerships() {
     // 6. Test complex scenario: What if we add a 4th brand?
     console.log('\n6️⃣ Testing with a 4th brand (יומנגס):');
 
-    const yomangus = await prisma.brand.findFirst({
-      where: { name: { contains: 'יומנגס' } },
-    });
+    const yomangus = await db.orm.public.Brand.where((row) =>
+      row.name.like('%יומנגס%')
+    ).first();
     if (yomangus) {
       console.log(`Adding ${yomangus.name} to the food partnership network`);
 
       // Connect יומנגס to all existing food partners
       const foodPartners = [kfc, mcdonalds, buckaroo];
       for (const partner of foodPartners) {
-        const existingConnection = await prisma.brandPartnership.findFirst({
-          where: {
-            OR: [
-              { brandAId: yomangus.id, brandBId: partner.id },
-              { brandAId: partner.id, brandBId: yomangus.id },
-            ],
-          },
-        });
+        const existingConnection = await db.orm.public.BrandPartnership.where(
+          (row) =>
+            or(
+              and(row.brandAId.eq(yomangus.id), row.brandBId.eq(partner.id)),
+              and(row.brandAId.eq(partner.id), row.brandBId.eq(yomangus.id))
+            )
+        ).first();
 
         if (!existingConnection) {
-          await prisma.brandPartnership.create({
-            data: { brandAId: yomangus.id, brandBId: partner.id },
+          await db.orm.public.BrandPartnership.create({
+            brandAId: yomangus.id,
+            brandBId: partner.id,
           });
           console.log(`  ✅ Connected ${yomangus.name} ↔ ${partner.name}`);
         }
       }
 
       // Test membership creation for יומנגס (should create all 4 food brand memberships)
-      await prisma.userMembership.deleteMany({
-        where: { userId: testUser.id },
-      });
+      await db.orm.public.UserMembership.where({
+        userId: testUser.id,
+      }).deleteAndCount();
 
-      const yomangusBrand = await prisma.brand.findUnique({
-        where: { id: yomangus.id },
-        include: {
-          partnershipsFrom: { include: { brandB: true } },
-          partnershipsTo: { include: { brandA: true } },
-        },
-      });
+      const yomangusBrand = await db.orm.public.Brand.where({ id: yomangus.id })
+        .include('partnershipsFrom', (partnershipsFrom) =>
+          partnershipsFrom.include('brandB')
+        )
+        .include('partnershipsTo', (partnershipsTo) =>
+          partnershipsTo.include('brandA')
+        )
+        .first();
 
       // Create יומנגס membership
-      await prisma.userMembership.create({
-        data: { userId: testUser.id, brandId: yomangus.id, isActive: true },
+      await db.orm.public.UserMembership.create({
+        userId: testUser.id,
+        brandId: yomangus.id,
+        isActive: true,
       });
 
       // Auto-create all partner memberships
@@ -272,14 +268,19 @@ async function testMultiBrandPartnerships() {
       yomangusBrand.partnershipsTo.forEach((p) => allPartners.push(p.brandA));
 
       for (const partner of allPartners) {
-        await prisma.userMembership.create({
-          data: { userId: testUser.id, brandId: partner.id, isActive: true },
+        await db.orm.public.UserMembership.create({
+          userId: testUser.id,
+          brandId: partner.id,
+          isActive: true,
         });
       }
 
-      const finalCount = await prisma.userMembership.count({
-        where: { userId: testUser.id, isActive: true },
-      });
+      const finalCount = (
+        await db.orm.public.UserMembership.where({
+          userId: testUser.id,
+          isActive: true,
+        }).aggregate((row) => ({ total: row.count() }))
+      ).total;
 
       console.log(
         `  🎉 Result: Creating ${yomangus.name} membership auto-created ${finalCount} total memberships!`

@@ -5,17 +5,19 @@
 
 const fs = require('fs');
 const path = require('path');
-const { PrismaClient } = require('@prisma/client');
+const { createPrismaClient, disconnectPrisma } = require('./prisma-client');
 
-const prisma = new PrismaClient();
+const db = createPrismaClient();
 
 async function validateLogos() {
   console.log('🔍 Validating brand logo authenticity...\n');
 
   try {
-    const brands = await prisma.brand.findMany({
-      select: { name: true, logoUrl: true, website: true },
-    });
+    const brands = await db.orm.public.Brand.select(
+      'name',
+      'logoUrl',
+      'website'
+    ).all();
 
     console.log(`📊 Found ${brands.length} brands to validate\n`);
 
@@ -236,7 +238,7 @@ async function validateLogos() {
   } catch (error) {
     console.error('❌ Error validating logos:', error);
   } finally {
-    await prisma.$disconnect();
+    await disconnectPrisma();
   }
 }
 

@@ -3,18 +3,14 @@ const {
   disconnectPrisma,
 } = require('../../scripts/prisma-client');
 
-const prisma = createPrismaClient();
+const db = createPrismaClient();
 
 async function testBenefitDetail() {
   try {
     console.log('=== Testing Benefit Detail ===');
 
     // Get a benefit from the database
-    const benefit = await prisma.benefit.findFirst({
-      include: {
-        brand: true,
-      },
-    });
+    const benefit = await db.orm.public.Benefit.include('brand').first();
 
     if (benefit) {
       console.log(`Benefit ID: ${benefit.id}`);

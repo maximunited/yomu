@@ -1,9 +1,10 @@
+const { and, or } = require('@prisma/orm-postgres/orm-client');
 const {
   createPrismaClient,
   disconnectPrisma,
 } = require('../../scripts/prisma-client');
 
-const prisma = createPrismaClient();
+const db = createPrismaClient();
 
 async function testUiPartnerships() {
   try {
@@ -12,14 +13,15 @@ async function testUiPartnerships() {
     // 1. Test the brands API response that the memberships page uses
     console.log('1️⃣ Testing brands API response for memberships page:');
 
-    const brands = await prisma.brand.findMany({
-      where: { isActive: true },
-      include: {
-        partnershipsFrom: { include: { brandB: true } },
-        partnershipsTo: { include: { brandA: true } },
-      },
-      orderBy: { name: 'asc' },
-    });
+    const brands = await db.orm.public.Brand.where({ isActive: true })
+      .include('partnershipsFrom', (partnershipsFrom) =>
+        partnershipsFrom.include('brandB')
+      )
+      .include('partnershipsTo', (partnershipsTo) =>
+        partnershipsTo.include('brandA')
+      )
+      .orderBy((row) => row.name.asc())
+      .all();
 
     // Transform brands like the API does
     const transformedBrands = brands.map((brand) => {
@@ -45,14 +47,13 @@ async function testUiPartnerships() {
     });
 
     // Get user memberships
-    const testUser = await prisma.user.findFirst();
-    const userMemberships = await prisma.userMembership.findMany({
-      where: {
-        userId: testUser.id,
-        isActive: true,
-        brandId: { not: null },
-      },
-    });
+    const testUser = await db.orm.public.User.first();
+    const userMemberships = await db.orm.public.UserMembership.where({
+      userId: testUser.id,
+      isActive: true,
+    })
+      .where((row) => row.brandId.isNotNull())
+      .all();
 
     const activeBrandIds = new Set(userMemberships.map((m) => m.brandId));
 
@@ -97,23 +98,20 @@ async function testUiPartnerships() {
     // 2. Test benefits display
     console.log('\n2️⃣ Testing benefits display on dashboard:');
 
-    const benefits = await prisma.benefit.findMany({
-      where: { isActive: true },
-      include: {
-        brand: {
-          select: {
-            id: true,
-            name: true,
-            logoUrl: true,
-            website: true,
-            category: true,
-            actionUrl: true,
-            actionType: true,
-            actionLabel: true,
-          },
-        },
-      },
-    });
+    const benefits = await db.orm.public.Benefit.where({ isActive: true })
+      .include('brand', (brand) =>
+        brand.select(
+          'id',
+          'name',
+          'logoUrl',
+          'website',
+          'category',
+          'actionUrl',
+          'actionType',
+          'actionLabel'
+        )
+      )
+      .all();
 
     // Filter to user's memberships
     const userBrandIds = new Set(userMemberships.map((m) => m.brandId));
@@ -172,10 +170,12 @@ async function testUiPartnerships() {
     console.log('\n4️⃣ Testing even larger partnership network:');
 
     // Find some more brands to create a larger network
-    const allBrands = await prisma.brand.findMany({
-      where: { isActive: true, category: 'food' },
-      select: { id: true, name: true },
-    });
+    const allBrands = await db.orm.public.Brand.where({
+      isActive: true,
+      category: 'food',
+    })
+      .select('id', 'name')
+      .all();
 
     console.log(`Available food brands: ${allBrands.length}`);
 
@@ -199,18 +199,18 @@ async function testUiPartnerships() {
       let connectionsCreated = 0;
       for (const partnerId of existingPartnerIds) {
         try {
-          const existingConnection = await prisma.brandPartnership.findFirst({
-            where: {
-              OR: [
-                { brandAId: newPartner.id, brandBId: partnerId },
-                { brandAId: partnerId, brandBId: newPartner.id },
-              ],
-            },
-          });
+          const existingConnection = await db.orm.public.BrandPartnership.where(
+            (row) =>
+              or(
+                and(row.brandAId.eq(newPartner.id), row.brandBId.eq(partnerId)),
+                and(row.brandAId.eq(partnerId), row.brandBId.eq(newPartner.id))
+              )
+          ).first();
 
           if (!existingConnection) {
-            await prisma.brandPartnership.create({
-              data: { brandAId: newPartner.id, brandBId: partnerId },
+            await db.orm.public.BrandPartnership.create({
+              brandAId: newPartner.id,
+              brandBId: partnerId,
             });
             connectionsCreated++;
           }
@@ -222,13 +222,16 @@ async function testUiPartnerships() {
       console.log(`  Created ${connectionsCreated} new partnerships`);
 
       // Test UI display for this larger network
-      const updatedBrand = await prisma.brand.findUnique({
-        where: { id: newPartner.id },
-        include: {
-          partnershipsFrom: { include: { brandB: { select: { name: true } } } },
-          partnershipsTo: { include: { brandA: { select: { name: true } } } },
-        },
-      });
+      const updatedBrand = await db.orm.public.Brand.where({
+        id: newPartner.id,
+      })
+        .include('partnershipsFrom', (partnershipsFrom) =>
+          partnershipsFrom.include('brandB', (brandB) => brandB.select('name'))
+        )
+        .include('partnershipsTo', (partnershipsTo) =>
+          partnershipsTo.include('brandA', (brandA) => brandA.select('name'))
+        )
+        .first();
 
       const partners = [];
       updatedBrand.partnershipsFrom.forEach((p) =>

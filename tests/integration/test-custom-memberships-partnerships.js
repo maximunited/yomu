@@ -1,15 +1,16 @@
+const { or } = require('@prisma/orm-postgres/orm-client');
 const {
   createPrismaClient,
   disconnectPrisma,
 } = require('../../scripts/prisma-client');
 
-const prisma = createPrismaClient();
+const db = createPrismaClient();
 
 async function testCustomMembershipsPartnerships() {
   try {
     console.log('🧪 Testing Multi-Brand Feature with Custom Memberships...\n');
 
-    const testUser = await prisma.user.findFirst();
+    const testUser = await db.orm.public.User.first();
     if (!testUser) {
       console.log('❌ No test user found');
       return;
@@ -18,13 +19,12 @@ async function testCustomMembershipsPartnerships() {
     // 1. Test current custom membership structure
     console.log('1️⃣ Analyzing custom membership structure:');
 
-    const customMemberships = await prisma.customMembership.findMany({
-      where: { userId: testUser.id },
-      include: {
-        memberships: true,
-        benefits: true,
-      },
-    });
+    const customMemberships = await db.orm.public.CustomMembership.where({
+      userId: testUser.id,
+    })
+      .include('memberships')
+      .include('benefits')
+      .all();
 
     console.log(
       `Found ${customMemberships.length} existing custom memberships`
@@ -37,27 +37,32 @@ async function testCustomMembershipsPartnerships() {
     console.log('\n2️⃣ Checking custom membership partnership capability:');
 
     // Look at the schema to see if custom memberships support partnerships
-    const customMembershipFields = await prisma.$queryRaw`
+    const customMembershipFields = await db.query(
+      db.raw.sql`
       SELECT column_name, data_type, is_nullable
       FROM information_schema.columns
       WHERE table_name = 'custom_memberships'
       ORDER BY ordinal_position
-    `;
+    `
+        .returnsRow({
+          column_name: 'pg/text@1',
+          data_type: 'pg/text@1',
+          is_nullable: 'pg/text@1',
+        })
+        .build()
+    );
     console.log('Custom membership table structure:');
     customMembershipFields.forEach((field) => {
       console.log(`  ${field.column_name}: ${field.data_type}`);
     });
 
     // Check user membership table for custom memberships
-    const userMemberships = await prisma.userMembership.findMany({
-      where: {
-        userId: testUser.id,
-        customMembershipId: { not: null },
-      },
-      include: {
-        customMembership: true,
-      },
-    });
+    const userMemberships = await db.orm.public.UserMembership.where({
+      userId: testUser.id,
+    })
+      .where((row) => row.customMembershipId.isNotNull())
+      .include('customMembership')
+      .all();
 
     console.log(
       `\nUser has ${userMemberships.length} custom memberships active`
@@ -90,18 +95,17 @@ async function testCustomMembershipsPartnerships() {
     };
 
     // Clear existing memberships
-    await prisma.userMembership.updateMany({
-      where: { userId: testUser.id },
-      data: { isActive: false },
-    });
+    await db.orm.public.UserMembership.where({
+      userId: testUser.id,
+    }).updateAndCount({ isActive: false });
 
     // Process custom memberships (simulating API logic)
     const createdCustomMemberships = [];
 
     for (const customData of customMembershipData.customMemberships) {
       // Create custom membership
-      const createdCustomMembership = await prisma.customMembership.create({
-        data: {
+      const createdCustomMembership =
+        await db.orm.public.CustomMembership.create({
           userId: testUser.id,
           name: customData.name,
           description: customData.description,
@@ -110,16 +114,13 @@ async function testCustomMembershipsPartnerships() {
           type: customData.type,
           cost: customData.cost,
           isActive: true,
-        },
-      });
+        });
 
       // Create user membership for the custom membership
-      const userMembership = await prisma.userMembership.create({
-        data: {
-          userId: testUser.id,
-          customMembershipId: createdCustomMembership.id,
-          isActive: true,
-        },
+      const userMembership = await db.orm.public.UserMembership.create({
+        userId: testUser.id,
+        customMembershipId: createdCustomMembership.id,
+        isActive: true,
       });
 
       createdCustomMemberships.push({
@@ -147,15 +148,13 @@ async function testCustomMembershipsPartnerships() {
     );
 
     // Create a scenario where user has both custom and brand memberships
-    const techBrands = await prisma.brand.findMany({
-      where: {
-        OR: [
-          { category: 'tech' },
-          { name: { contains: 'digital' } },
-          { description: { contains: 'טכנולוגי' } },
-        ],
-      },
-    });
+    const techBrands = await db.orm.public.Brand.where((row) =>
+      or(
+        row.category.eq('tech'),
+        row.name.like('%digital%'),
+        row.description.like('%טכנולוגי%')
+      )
+    ).all();
 
     console.log(`Found ${techBrands.length} potential tech-related brands`);
 
@@ -163,24 +162,25 @@ async function testCustomMembershipsPartnerships() {
       // Add some brand memberships alongside custom memberships
       const techBrand = techBrands[0];
 
-      const brandMembership = await prisma.userMembership.create({
-        data: {
-          userId: testUser.id,
-          brandId: techBrand.id,
-          isActive: true,
-        },
+      const brandMembership = await db.orm.public.UserMembership.create({
+        userId: testUser.id,
+        brandId: techBrand.id,
+        isActive: true,
       });
 
       console.log(`  ✅ Added brand membership: ${techBrand.name}`);
 
       // Check if brand has partnerships that would be activated
-      const brandWithPartnerships = await prisma.brand.findUnique({
-        where: { id: techBrand.id },
-        include: {
-          partnershipsFrom: { include: { brandB: true } },
-          partnershipsTo: { include: { brandA: true } },
-        },
-      });
+      const brandWithPartnerships = await db.orm.public.Brand.where({
+        id: techBrand.id,
+      })
+        .include('partnershipsFrom', (partnershipsFrom) =>
+          partnershipsFrom.include('brandB')
+        )
+        .include('partnershipsTo', (partnershipsTo) =>
+          partnershipsTo.include('brandA')
+        )
+        .first();
 
       const partners = [];
       brandWithPartnerships.partnershipsFrom.forEach((p) =>
@@ -206,23 +206,21 @@ async function testCustomMembershipsPartnerships() {
     console.log('\n6️⃣ Testing mixed membership API response:');
 
     // Get both types of memberships
-    const brandMemberships = await prisma.userMembership.findMany({
-      where: {
-        userId: testUser.id,
-        isActive: true,
-        brandId: { not: null },
-      },
-      include: { brand: true },
-    });
+    const brandMemberships = await db.orm.public.UserMembership.where({
+      userId: testUser.id,
+      isActive: true,
+    })
+      .where((row) => row.brandId.isNotNull())
+      .include('brand')
+      .all();
 
-    const customUserMemberships = await prisma.userMembership.findMany({
-      where: {
-        userId: testUser.id,
-        isActive: true,
-        customMembershipId: { not: null },
-      },
-      include: { customMembership: true },
-    });
+    const customUserMemberships = await db.orm.public.UserMembership.where({
+      userId: testUser.id,
+      isActive: true,
+    })
+      .where((row) => row.customMembershipId.isNotNull())
+      .include('customMembership')
+      .all();
 
     console.log(`API would return:`);
     console.log(`  Brand memberships: ${brandMemberships.length}`);
@@ -244,17 +242,15 @@ async function testCustomMembershipsPartnerships() {
       const techMembership = createdCustomMemberships[0].custom;
 
       // Create custom benefits for this membership
-      const customBenefit = await prisma.customBenefit.create({
-        data: {
-          customMembershipId: techMembership.id,
-          title: "50% הנחה על גאדג'טים",
-          description: 'הנחה של 50% על מוצרי טכנולוגיה נבחרים בחודש יום הולדת',
-          redemptionMethod: 'code',
-          promoCode: 'TECH50',
-          validityType: 'birthday_month',
-          isFree: true,
-          isActive: true,
-        },
+      const customBenefit = await db.orm.public.CustomBenefit.create({
+        customMembershipId: techMembership.id,
+        title: "50% הנחה על גאדג'טים",
+        description: 'הנחה של 50% על מוצרי טכנולוגיה נבחרים בחודש יום הולדת',
+        redemptionMethod: 'code',
+        promoCode: 'TECH50',
+        validityType: 'birthday_month',
+        isFree: true,
+        isActive: true,
       });
 
       console.log(`  ✅ Created custom benefit: ${customBenefit.title}`);
