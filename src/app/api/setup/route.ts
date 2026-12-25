@@ -21,7 +21,7 @@ export async function GET() {
     return NextResponse.json(
       {
         message:
-          'Database tables do not exist. Run: npx prisma db push (locally with Vercel env)',
+          'Database tables do not exist. Run: npx prisma7 db push (locally with Vercel env)',
         status: 'error',
         tablesExist: false,
         error: error instanceof Error ? error.message : 'Unknown error',
@@ -30,7 +30,7 @@ export async function GET() {
           '2. Login: vercel login',
           '3. Link project: vercel link',
           '4. Pull env: vercel env pull .env.local',
-          '5. Run migration: npx prisma db push',
+          '5. Run migration: npx prisma7 db push',
         ],
       },
       { status: 500 }

@@ -47,10 +47,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ### Database Operations
 
-- `npx prisma generate` - Generate Prisma client
-- `npx prisma db push` - Push schema changes to database
-- `npx prisma migrate deploy` - Run database migrations
-- `npx prisma studio` - Open Prisma Studio GUI (visual database browser)
+- `npx prisma7 generate` - Generate Prisma client
+- `npx prisma7 db push` - Push schema changes to database
+- `npx prisma7 migrate deploy` - Run database migrations
+- `npx prisma7 studio` - Open Prisma Studio GUI (visual database browser)
+- `npm run prisma:contract` - Re-emit the Prisma 8 contract (`src/prisma/contract.*`); run after every `schema.prisma` change and commit the result
+- **Two Prisma versions**: `prisma7` (config `prisma7.config.ts`, client `@/lib/prisma`) owns the schema and serves all routes; `prisma` is the v8 CLI (config `prisma.config.ts`, client `@/prisma/db`). `prisma generate`/`db push`/`migrate` do not exist in v8
 - `npm run db:studio` - Alias for Prisma Studio
 - `npm run db:seed` - Seed database (alias for `node scripts/seed.js`)
 - `npm run audit:loyalty-urls` - Monthly HEAD/GET audit of brand/benefit URLs from seed (also scheduled via `.github/workflows/audit-loyalty-urls.yml`)
@@ -301,8 +303,8 @@ vercel link
 vercel env pull .env
 
 # Setup database
-npx prisma generate
-npx prisma db push
+npx prisma7 generate
+npx prisma7 db push
 npm run db:seed
 npm run dev
 ```
@@ -372,25 +374,25 @@ If you're NOT using Docker Compose (Option 1), follow these steps:
 1. Install dependencies: `npm install`
 2. Ensure PostgreSQL is running (see Local Development Options above)
 3. Create `.env` file with the required variables above
-4. Generate Prisma client: `npx prisma generate`
-5. Initialize database: `npx prisma db push`
+4. Generate Prisma client: `npx prisma7 generate`
+5. Initialize database: `npx prisma7 db push`
 6. Seed the database: `npm run db:seed`
 7. Start dev server: `npm run dev`
 
 ### Node.js Version Management
 
-**Minimum Version:** Node.js 22.14.0 (specified in `package.json` engines field)
+**Minimum Version:** Node.js 22.18.0 (specified in `package.json` engines field)
 
 **Current Environment Versions:**
-- **Local Development:** Uses `.nvmrc` (Node.js 22.14.0 recommended)
+- **Local Development:** Uses `.nvmrc` (Node.js 22.18.0 recommended)
 - **Docker Containers:** Uses `node:22-alpine` (Node.js 22.x LTS)
 - **GitHub Actions CI:** Uses `.nvmrc` for consistency
 
 **Version Semantics:**
-The `>=22.14.0` requirement in `package.json` means:
-- ✅ Any Node.js version 22.14.0 or higher is supported
-- ✅ Node.js 22.15.0, 23.0.0, 26.2.0 all work
-- ❌ Node.js 22.13.0, 20.x, 18.x will NOT work
+The `>=22.18.0` requirement in `package.json` means:
+- ✅ Any Node.js version 22.18.0 or higher is supported
+- ✅ Node.js 22.18.0, 24.11.0, 26.2.0 all work (Prisma 8 does not support 23.x or 25.x)
+- ❌ Node.js 22.17.0, 20.x, 18.x will NOT work
 
 **For New Developers:**
 
@@ -410,8 +412,8 @@ The `>=22.14.0` requirement in `package.json` means:
    ```
 
 2. **Or install Node.js manually:**
-   - Download from https://nodejs.org (use 22.14.0 or higher)
-   - Verify: `node --version` should show v22.14.0 or higher
+   - Download from https://nodejs.org (use 22.18.0 or higher)
+   - Verify: `node --version` should show v22.18.0 or higher
 
 **Docker Environments:**
 - The official `node:22-alpine` image includes Node.js and all required system libraries
@@ -431,12 +433,12 @@ The `>=22.14.0` requirement in `package.json` means:
    - On host systems: Use a version manager (nvm/fnm) or update your OS
 
 2. **"nvm is not compatible with npm config 'prefix' option":**
-   - Run: `npm config delete prefix` or `npm config set prefix $NVM_DIR/versions/node/v22.14.0`
-   - Then retry: `nvm install 22.14.0`
+   - Run: `npm config delete prefix` or `npm config set prefix $NVM_DIR/versions/node/v22.18.0`
+   - Then retry: `nvm install 22.18.0`
 
 3. **Version mismatch warnings:**
    - Run: `node --version` to check current version
-   - Ensure it matches `.nvmrc` or is >= 22.14.0
+   - Ensure it matches `.nvmrc` or is >= 22.18.0
    - Use `nvm use` or `fnm use` to switch versions
 
 **Updating Node.js Version:**
@@ -518,8 +520,8 @@ When creating or modifying benefits, always:
 When modifying the Prisma schema:
 
 1. Update `prisma/schema.prisma`
-2. Run `npx prisma generate` to update the client
-3. Run `npx prisma db push` to apply changes (development)
+2. Run `npx prisma7 generate` to update the client, and `npm run prisma:contract` to update the Prisma 8 contract
+3. Run `npx prisma7 db push` to apply changes (development)
 4. Test with `npm run test:connection`
 5. Reseed if needed: `npm run db:seed`
 

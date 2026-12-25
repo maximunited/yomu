@@ -62,7 +62,7 @@ YomU is a Next.js 16 application designed for mobile-first birthday benefits agg
 ```
 
 **Runtime:**
-- Node.js 22.14.0+ (specified in `.nvmrc`)
+- Node.js 22.18.0+ (specified in `.nvmrc`)
 - Turbopack for development (fast refresh)
 - SWC for production builds
 
@@ -271,9 +271,9 @@ on:
 Git Push → GitHub → Vercel Webhook → Build → Deploy
                                        ↓
                               1. npm install
-                              2. npx prisma generate
+                              2. npx prisma7 generate
                               3. npm run build
-                              4. npx prisma migrate deploy
+                              4. npx prisma7 migrate deploy
                               5. Deploy to Edge Network
 ```
 
@@ -424,13 +424,13 @@ User ──< UsedBenefit >── Benefit
 
 **Development:**
 ```bash
-npx prisma db push  # Prototype schema changes
+npx prisma7 db push  # Prototype schema changes
 ```
 
 **Production:**
 ```bash
-npx prisma migrate dev    # Create migration
-npx prisma migrate deploy # Apply to production
+npx prisma7 migrate dev    # Create migration
+npx prisma7 migrate deploy # Apply to production
 ```
 
 **Seeding:**

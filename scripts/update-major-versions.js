@@ -28,7 +28,7 @@ try {
   console.log('\n✅ Packages installed!\n');
 
   console.log('Step 2: Regenerating Prisma client...');
-  execSync('npx prisma generate', {
+  execSync('npx prisma7 generate', {
     encoding: 'utf-8',
     stdio: 'inherit',
   });

@@ -85,7 +85,7 @@ YomU (יום-You) is a mobile-first web application that aggregates and displays
 
 ### Prerequisites
 
-- **Node.js:** 22.14.0 or higher (any 22.x, 23.x, or 26.x version works)
+- **Node.js:** 22.18.0 or higher (or 24.11+ / 26+; required by the Prisma 8 CLI)
   - Recommended: Use [nvm](https://github.com/nvm-sh/nvm), [fnm](https://github.com/Schniz/fnm), or [volta](https://volta.sh)
   - The project includes `.nvmrc` for automatic version detection
 - **npm:** 10.0.0 or higher (comes with Node.js)
@@ -142,8 +142,8 @@ YomU (יום-You) is a mobile-first web application that aggregates and displays
    **Option B: Manual PostgreSQL Setup**
    ```bash
    # Install PostgreSQL first (see CLAUDE.md for instructions)
-   npx prisma generate
-   npx prisma db push
+   npx prisma7 generate
+   npx prisma7 db push
    npm run db:seed
    npm run dev
    ```
@@ -154,8 +154,8 @@ YomU (יום-You) is a mobile-first web application that aggregates and displays
    npm i -g vercel
    vercel link
    vercel env pull .env
-   npx prisma generate
-   npx prisma db push
+   npx prisma7 generate
+   npx prisma7 db push
    npm run db:seed
    npm run dev
    ```
@@ -459,7 +459,7 @@ npm run catalog:stale          # seasonal verified refresh queue
 ```bash
 # Prisma generate + schema push (first run)
 # Note: Neon may warn about dropping legacy User.password — prefer additive ALTERs for new columns
-npx prisma generate && npx prisma db push
+npx prisma7 generate && npx prisma7 db push
 
 # Seed everything (clears existing data)
 npm run db:seed

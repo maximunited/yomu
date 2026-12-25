@@ -159,7 +159,7 @@ podman-compose down -v
 
 ```bash
 # Run database migrations
-docker-compose exec app npx prisma migrate deploy
+docker-compose exec app npx prisma7 migrate deploy
 
 # Seed the database
 docker-compose exec app node scripts/seed.js
@@ -204,7 +204,7 @@ cat ./backup/yomu_YYYYMMDD_HHMMSS.sql | docker-compose exec -T db psql -U yomu y
 
    ```bash
    docker-compose exec app-dev npm run test
-   docker-compose exec app-dev npx prisma studio
+   docker-compose exec app-dev npx prisma7 studio
    ```
 
 ### Hot Reload
@@ -236,7 +236,7 @@ Changes to your code will automatically trigger hot reload.
 3. **Initialize database**:
 
    ```bash
-   docker-compose exec app npx prisma migrate deploy
+   docker-compose exec app npx prisma7 migrate deploy
    docker-compose exec app node scripts/seed.js
    ```
 
@@ -257,7 +257,7 @@ Changes to your code will automatically trigger hot reload.
 3. **Initialize database**:
 
    ```bash
-   podman-compose exec app npx prisma migrate deploy
+   podman-compose exec app npx prisma7 migrate deploy
    podman-compose exec app node scripts/seed.js
    ```
 
@@ -410,7 +410,7 @@ YomU uses `node:22-alpine` as the base Docker image, which:
 ```dockerfile
 # Inside container
 RUN curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.39.0/install.sh | bash
-RUN nvm install 22.14.0
+RUN nvm install 22.18.0
 ```
 
 ✅ **DO this instead:**

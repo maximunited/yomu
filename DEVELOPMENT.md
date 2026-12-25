@@ -6,7 +6,7 @@ This document contains important development guidelines and lessons learned for 
 
 1. **Install dependencies**: `npm install`
 2. **Set up environment**: Copy `.env.example` to `.env.local` and configure
-3. **Initialize database**: `npx prisma db push && npm run db:seed`
+3. **Initialize database**: `npx prisma7 db push && npm run db:seed`
 4. **Start development**: `npm run dev`
 
 ## Code Quality Standards
@@ -163,7 +163,7 @@ npm run dev
 
 ```bash
 # Regenerate types
-npx prisma generate
+npx prisma7 generate
 npm run build
 ```
 
@@ -172,7 +172,7 @@ npm run build
 ```bash
 # Reset database (development only)
 rm prisma/dev.db
-npx prisma db push
+npx prisma7 db push
 npm run db:seed
 ```
 
@@ -210,7 +210,7 @@ npm test
 
 ```bash
 # Production deployment
-npx prisma migrate deploy
+npx prisma7 migrate deploy
 ```
 
 #### 3. Assets not loading

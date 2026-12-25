@@ -120,10 +120,10 @@ stop_services() {
 init_database() {
     print_status "Initializing database..."
     print_status "Generating Prisma client..."
-    "${COMPOSE_CMD_ARRAY[@]}" exec app npx prisma generate
+    "${COMPOSE_CMD_ARRAY[@]}" exec app npx prisma7 generate
 
     print_status "Applying database schema..."
-    "${COMPOSE_CMD_ARRAY[@]}" exec app npx prisma db push --accept-data-loss
+    "${COMPOSE_CMD_ARRAY[@]}" exec app npx prisma7 db push --accept-data-loss
 
     print_status "Seeding database..."
     "${COMPOSE_CMD_ARRAY[@]}" exec app node scripts/seed.js

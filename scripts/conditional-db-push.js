@@ -23,7 +23,7 @@ try {
 
   const result = spawnSync(
     'npx',
-    ['prisma', 'db', 'push', '--accept-data-loss', '--url', databaseUrl],
+    ['prisma7', 'db', 'push', '--accept-data-loss', '--url', databaseUrl],
     {
       stdio: 'inherit',
       shell: false,

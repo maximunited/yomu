@@ -4,7 +4,7 @@ Get YomU running locally in 5 minutes.
 
 ## Prerequisites
 
-- Node.js 22.14.0 or higher ([install nvm](https://github.com/nvm-sh/nvm))
+- Node.js 22.18.0 or higher ([install nvm](https://github.com/nvm-sh/nvm))
 - Docker Desktop ([install Docker](https://www.docker.com/products/docker-desktop)) **OR** PostgreSQL 16+
 
 ## Option A: Docker Compose (Easiest)
@@ -54,8 +54,8 @@ vercel link
 vercel env pull .env
 
 # 3. Setup database
-npx prisma generate
-npx prisma db push
+npx prisma7 generate
+npx prisma7 db push
 npm run db:seed
 
 # 4. Start dev server
@@ -117,8 +117,8 @@ cp .env.example .env
 # DATABASE_URL="postgresql://yomu:your-secure-password-here@localhost:5432/yomu"
 
 # 4. Setup database
-npx prisma generate
-npx prisma db push
+npx prisma7 generate
+npx prisma7 db push
 npm run db:seed
 
 # 5. Start dev server
@@ -159,10 +159,10 @@ Or create a new account via `/auth/signup`
 **Manual:** Check PostgreSQL is running: `pg_isready`
 
 ### "Prisma Client not generated"
-**Solution:** Run `npx prisma generate`
+**Solution:** Run `npx prisma7 generate`
 
 ### "Database schema is out of sync"
-**Solution:** Run `npx prisma db push`
+**Solution:** Run `npx prisma7 db push`
 
 ### Port 3000 already in use
 **Docker:** Use port 3001 instead (default for dev mode)
@@ -205,7 +205,7 @@ After successful setup:
 
 ### View Database (GUI)
 ```bash
-npx prisma studio
+npx prisma7 studio
 # Opens at http://localhost:5555
 ```
 

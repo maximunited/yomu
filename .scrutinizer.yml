@@ -1,4 +1,4 @@
-# Build disabled - Scrutinizer's infrastructure too old for Node.js >=22.14.0
+# Build disabled - Scrutinizer's infrastructure too old for Node.js >=22.18.0
 # Using GitHub Actions for CI/CD instead
 # Scrutinizer only used for static code analysis (no build required)
 build: false
