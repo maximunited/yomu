@@ -3,6 +3,27 @@ import { auth } from '@clerk/nextjs/server';
 import { getOrCreateUser } from '@/lib/clerk-user';
 import { prisma } from '@/lib/prisma';
 
+// Only these may be changed by the client. Ownership (userId) and relations
+// must never come from the request body.
+const UPDATABLE_FIELDS = [
+  'name',
+  'description',
+  'category',
+  'icon',
+  'type',
+  'cost',
+  'isActive',
+] as const;
+
+function pickUpdatableFields(updates: unknown) {
+  if (!updates || typeof updates !== 'object') return {};
+  return Object.fromEntries(
+    UPDATABLE_FIELDS.filter((field) => Object.hasOwn(updates, field)).map(
+      (field) => [field, (updates as Record<string, unknown>)[field]]
+    )
+  );
+}
+
 export async function POST(request: NextRequest) {
   try {
     const { userId: clerkUserId } = await auth();
@@ -82,6 +103,11 @@ export async function PUT(request: NextRequest) {
       );
     }
 
+    const data = pickUpdatableFields(updates);
+    if (Object.keys(data).length === 0) {
+      return NextResponse.json({ message: 'missingFields' }, { status: 400 });
+    }
+
     // Verify the custom membership belongs to the user
     const customMembership = await prisma.customMembership.findFirst({
       where: {
@@ -100,7 +126,7 @@ export async function PUT(request: NextRequest) {
     // Update the custom membership
     const updatedMembership = await prisma.customMembership.update({
       where: { id: customMembershipId },
-      data: updates,
+      data,
     });
 
     return NextResponse.json({

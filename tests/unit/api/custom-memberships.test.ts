@@ -204,6 +204,50 @@ describe('/api/custom-memberships', () => {
       expect(response.status).toBe(400);
       expect(data.message).toBe('customMembershipIdRequired');
     });
+
+    it('should ignore ownership, id and relation fields', async () => {
+      prisma.customMembership.findFirst.mockResolvedValue({ id: 'custom1' });
+      prisma.customMembership.update.mockResolvedValue({ id: 'custom1' });
+
+      const response = await PUT(
+        new NextRequest('http://localhost:3000/api/custom-memberships', {
+          method: 'PUT',
+          body: JSON.stringify({
+            customMembershipId: 'custom1',
+            updates: {
+              name: 'New name',
+              isActive: false,
+              id: 'other-id',
+              userId: 'victim',
+              user: { connect: { id: 'victim' } },
+              benefits: { deleteMany: {} },
+              memberships: { create: { userId: 'victim' } },
+            },
+          }),
+        })
+      );
+
+      expect(response.status).toBe(200);
+      expect(prisma.customMembership.update).toHaveBeenCalledWith({
+        where: { id: 'custom1' },
+        data: { name: 'New name', isActive: false },
+      });
+    });
+
+    it.each([
+      ['only protected fields', { userId: 'victim' }],
+      ['no updates', undefined],
+    ])('should return 400 and not write for %s', async (_case, updates) => {
+      const response = await PUT(
+        new NextRequest('http://localhost:3000/api/custom-memberships', {
+          method: 'PUT',
+          body: JSON.stringify({ customMembershipId: 'custom1', updates }),
+        })
+      );
+
+      expect(response.status).toBe(400);
+      expect(prisma.customMembership.update).not.toHaveBeenCalled();
+    });
   });
 
   describe('DELETE', () => {
