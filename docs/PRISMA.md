@@ -60,7 +60,8 @@ Run `npm run db:migrate` against production **before** merging to `master`.
 Production builds on Vercel check this, read-only
 (`scripts/postbuild-database.js`). If the live tables do not match the schema,
 the build fails and the previous deployment stays live. Migrate, then redeploy.
-Previews are not checked. `SKIP_DB_VERIFY=1` in Vercel bypasses the check.
+Previews are not checked. `buildCommand` in
+`vercel.json` must stay `npm run build`: a plain `next build` skips the check. `SKIP_DB_VERIFY=1` in Vercel bypasses the check.
 
 ## Legacy password column
 
