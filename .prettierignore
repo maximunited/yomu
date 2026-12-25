@@ -13,3 +13,6 @@ coverage
 
 # Emitted by `prisma contract emit`
 src/prisma/contract.*
+
+# Written by `prisma migration plan`; hashed, so formatting would break them
+migrations/

@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
+import { db } from '@/prisma/db';
 import { requireAdmin } from '@/lib/admin-auth';
 
 // Database setup endpoint - checks if schema exists (admin only)
@@ -8,7 +8,7 @@ export async function GET() {
   if (!gate.ok) return gate.response;
 
   try {
-    await prisma.user.count();
+    await db.orm.public.User.aggregate((user) => ({ total: user.count() }));
 
     return NextResponse.json({
       message: 'Database is initialized and working',
@@ -21,7 +21,7 @@ export async function GET() {
     return NextResponse.json(
       {
         message:
-          'Database tables do not exist. Run: npx prisma7 db push (locally with Vercel env)',
+          'Database tables do not exist. Run: npm run db:migrate (locally with Vercel env)',
         status: 'error',
         tablesExist: false,
         error: error instanceof Error ? error.message : 'Unknown error',
@@ -30,7 +30,7 @@ export async function GET() {
           '2. Login: vercel login',
           '3. Link project: vercel link',
           '4. Pull env: vercel env pull .env.local',
-          '5. Run migration: npx prisma7 db push',
+          '5. Run migration: npm run db:migrate',
         ],
       },
       { status: 500 }

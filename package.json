@@ -17,9 +17,9 @@
     "postbuild": "node scripts/conditional-db-push.js",
     "start": "next start",
     "lint": "eslint . --ext .js,.jsx,.ts,.tsx",
-    "postinstall": "prisma7 generate",
-    "prisma:generate": "prisma7 generate",
     "prisma:contract": "prisma contract emit",
+    "prisma:check": "node scripts/check-prisma-contract.js",
+    "db:migrate": "prisma db migrate --no-advance-ref",
     "test": "jest",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage",
@@ -51,7 +51,7 @@
     "catalog:stale": "node scripts/report-stale-verified.js",
     "assets:brands": "node scripts/download-brand-logos.js",
     "prepare": "husky",
-    "db:studio": "prisma7 studio",
+    "db:studio": "prisma studio",
     "commit": "cz",
     "lint:commits": "commitlint --from=HEAD~20 --to=HEAD",
     "ci:test": "npm run ci:lint && npm run ci:build && npm run ci:test:unit && npm run ci:test:translations",
@@ -66,15 +66,13 @@
     "ci:quick": "node scripts/quick-ci-check.js",
     "ci:full": "node scripts/test-ci-local.js",
     "ci:simulate": "node scripts/simulate-github-actions.js",
-    "pre-ci": "npm ci && npm run prisma:generate"
+    "pre-ci": "npm ci"
   },
   "dependencies": {
     "@clerk/localizations": "^4.30.0",
     "@clerk/nextjs": "^7.15.3",
     "@headlessui/react": "^2.2.8",
     "@heroicons/react": "^2.2.0",
-    "@prisma/adapter-pg": "^7.10.1",
-    "@prisma/client": "^7.10.1",
     "@prisma/orm-family-sql": "^8.0.1",
     "@prisma/orm-framework": "^8.0.1",
     "@prisma/orm-postgres": "^8.0.1",
@@ -104,7 +102,6 @@
     "@eslint/js": "^9.39.4",
     "@next/eslint-plugin-next": "^16.5.2",
     "@playwright/test": "^1.66.1",
-    "@prisma/prisma7": "^7.10.1",
     "@tailwindcss/postcss": "^4.3.5",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
@@ -154,7 +151,6 @@
     "fast-uri": "^3.1.9",
     "uuid": "^11.1.1",
     "eslint": "$eslint",
-    "mysql2": "^3.26.1",
     "tar": "^8.2.1"
   },
   "_comment_overrides": {
@@ -163,7 +159,6 @@
     "sharp": "Floor at 0.35.x for libvips CVEs (Next optionalDependency still ^0.34.5).",
     "fast-uri": "Floor above 3.1.3 for GHSA-v2hh-gcrm-f6hx (ajv pulls ^3.0.1).",
     "glob": "Floor at 14.0.2+ for GHSA-3g3m-2fjr-6pw4 / minimatch GHSA-g3hv-75wg-m249 (@sentry/bundler-plugins pulls vulnerable glob).",
-    "mysql2": "Floor above 3.24.6 for the high-severity mysql2 advisory (Prisma 7 CLI pins 3.24.4). Remove with @prisma/prisma7.",
     "tar": "Floor above 8.0.1 for the node-tar advisories (Prisma 8 CLI pulls 7.x via @prisma/compute-sdk -> @vercel/nft; no patched 7.x)."
   },
   "lint-staged": {

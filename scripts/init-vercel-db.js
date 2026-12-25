@@ -6,8 +6,8 @@ const { execSync } = require('child_process');
 console.log('🔄 Initializing Vercel Postgres database...');
 
 try {
-  // Run prisma db push with the DATABASE_URL from .env.local
-  execSync('npx prisma7 db push --skip-generate --accept-data-loss', {
+  // Apply the committed migrations with the DATABASE_URL from .env.local
+  execSync('npm run db:migrate', {
     stdio: 'inherit',
     env: { ...process.env },
   });
