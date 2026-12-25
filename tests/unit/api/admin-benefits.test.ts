@@ -45,6 +45,23 @@ describe('/api/admin/benefits', () => {
     expect(json).toEqual({ id: 'new1' });
   });
 
+  it('POST rejects wrongly typed fields without writing', async () => {
+    models.Benefit.create.mockClear();
+    const res = await POST(
+      new Request('http://localhost', {
+        method: 'POST',
+        body: JSON.stringify({
+          title: 'T',
+          isFree: 'yes',
+          validityDuration: '7',
+        }),
+      } as any) as any
+    );
+    expect(res.status).toBe(400);
+    expect((await res.json()).fields).toEqual(['validityDuration', 'isFree']);
+    expect(models.Benefit.create).not.toHaveBeenCalled();
+  });
+
   it('returns 401 when unauthenticated', async () => {
     const { NextResponse } = require('next/server');
     requireAdmin.mockResolvedValueOnce({

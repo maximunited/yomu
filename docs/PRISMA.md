@@ -67,4 +67,5 @@ drop it: `ALTER TABLE "User" DROP COLUMN IF EXISTS "password";`
 - Filters reject `undefined`. Data passed to `create` or `updateFirst` ignores it.
 - A unique violation is `error.sqlState === '23505'`.
 - Values are not type-checked at run time: PostgreSQL converts what it can, so
-  `'7'` is accepted for an integer. Validate request bodies in the route.
+  `'7'` is accepted for an integer. Validate request bodies in the route with
+  `findInvalidFields()` (`src/lib/field-types.ts`).

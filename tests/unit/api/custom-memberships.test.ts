@@ -221,6 +221,7 @@ describe('/api/custom-memberships', () => {
     it.each([
       ['only protected fields', { userId: 'victim' }],
       ['no updates', undefined],
+      ['a wrongly typed field', { isActive: 'yes' }],
     ])('should return 400 and not write for %s', async (_case, updates) => {
       const response = await PUT(
         new NextRequest('http://localhost:3000/api/custom-memberships', {

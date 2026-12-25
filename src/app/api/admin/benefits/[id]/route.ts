@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/admin-auth';
 import { db } from '@/prisma/db';
+import { BENEFIT_FIELD_TYPES, findInvalidFields } from '@/lib/field-types';
 import { requireRow } from '@/lib/require-row';
 
 export async function GET(
@@ -40,6 +41,14 @@ export async function PATCH(
 
     const body = await request.json();
     const { id } = await params;
+
+    const invalidFields = findInvalidFields(body, BENEFIT_FIELD_TYPES);
+    if (invalidFields.length > 0) {
+      return NextResponse.json(
+        { message: 'invalidFields', fields: invalidFields },
+        { status: 400 }
+      );
+    }
 
     const updatedBenefit = requireRow(
       await db.orm.public.Benefit.where({ id }).updateFirst({

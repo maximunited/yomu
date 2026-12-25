@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/admin-auth';
 import { db } from '@/prisma/db';
+import { BENEFIT_FIELD_TYPES, findInvalidFields } from '@/lib/field-types';
 
 export async function GET() {
   try {
@@ -28,6 +29,13 @@ export async function POST(request: NextRequest) {
     if (!gate.ok) return gate.response;
 
     const body = await request.json();
+    const invalidFields = findInvalidFields(body, BENEFIT_FIELD_TYPES);
+    if (invalidFields.length > 0) {
+      return NextResponse.json(
+        { error: 'Invalid field types', fields: invalidFields },
+        { status: 400 }
+      );
+    }
 
     const newBenefit = await db.orm.public.Benefit.create({
       brandId: body.brandId,

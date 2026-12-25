@@ -30,6 +30,19 @@ describe('/api/admin/benefits/[id]', () => {
     expect(json).toMatchObject({ id: 'b1', isActive: false });
   });
 
+  it('PATCH rejects wrongly typed fields without writing', async () => {
+    models.Benefit.updateFirst.mockClear();
+    const res = await PATCH(
+      new Request('http://localhost', {
+        method: 'PATCH',
+        body: JSON.stringify({ isActive: 'off' }),
+      } as any) as any,
+      { params: Promise.resolve({ id: 'b1' }) }
+    );
+    expect(res.status).toBe(400);
+    expect(models.Benefit.updateFirst).not.toHaveBeenCalled();
+  });
+
   it('DELETE removes notifications and benefit', async () => {
     models.Notification.deleteAndCount.mockResolvedValueOnce({});
     models.Benefit.deleteFirst.mockResolvedValueOnce({

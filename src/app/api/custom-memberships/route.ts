@@ -2,6 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { getOrCreateUser } from '@/lib/clerk-user';
 import { db } from '@/prisma/db';
+import {
+  BENEFIT_FIELD_TYPES,
+  CUSTOM_MEMBERSHIP_FIELD_TYPES,
+  findInvalidFields,
+} from '@/lib/field-types';
 import { requireRow } from '@/lib/require-row';
 
 // Only these may be changed by the client. Ownership (userId) and relations
@@ -38,6 +43,14 @@ export async function POST(request: NextRequest) {
 
     if (!customMembershipId || !benefit) {
       return NextResponse.json({ message: 'missingFields' }, { status: 400 });
+    }
+
+    const invalidFields = findInvalidFields(benefit, BENEFIT_FIELD_TYPES);
+    if (invalidFields.length > 0) {
+      return NextResponse.json(
+        { message: 'invalidFields', fields: invalidFields },
+        { status: 400 }
+      );
     }
 
     // Verify the custom membership belongs to the user
@@ -103,6 +116,17 @@ export async function PUT(request: NextRequest) {
     const data = pickUpdatableFields(updates);
     if (Object.keys(data).length === 0) {
       return NextResponse.json({ message: 'missingFields' }, { status: 400 });
+    }
+
+    const invalidFields = findInvalidFields(
+      data,
+      CUSTOM_MEMBERSHIP_FIELD_TYPES
+    );
+    if (invalidFields.length > 0) {
+      return NextResponse.json(
+        { message: 'invalidFields', fields: invalidFields },
+        { status: 400 }
+      );
     }
 
     // Verify the custom membership belongs to the user
