@@ -1,6 +1,7 @@
 /**
  * Reminder scheduling / candidate collection / auth helpers.
  */
+import { createMockDb, type MockDb } from '../../utils/mock-db';
 import {
   buildReminderCopy,
   collectReminderCandidates,
@@ -13,7 +14,7 @@ import {
   runReminderPipeline,
   shouldNotifyOnActive,
   type MembershipForReminders,
-  type ReminderPrisma,
+  type ReminderDb,
 } from '@/lib/reminders';
 
 function membership(overrides: {
@@ -377,36 +378,28 @@ describe('isValidCronSecret', () => {
   });
 });
 
+const asReminderDb = (db: MockDb) => db as unknown as ReminderDb;
+
 describe('runReminderPipeline', () => {
   it('creates notifications and skips duplicates; respects remind filter via findMany', async () => {
     const created: unknown[] = [];
-    const db: ReminderPrisma = {
-      userMembership: {
-        findMany: jest
-          .fn()
-          .mockResolvedValue([
-            membership({}),
-            membership({ remindEnabled: false }),
-          ]),
-      },
-      notification: {
-        findFirst: jest
-          .fn()
-          .mockResolvedValueOnce(null)
-          .mockResolvedValueOnce({ id: 'existing' }),
-        create: jest.fn().mockImplementation(async (args) => {
-          created.push(args);
-          return { id: 'n1' };
-        }),
-      },
-      pushSubscription: {
-        findMany: jest.fn().mockResolvedValue([]),
-      },
-    };
+    const db = createMockDb();
+    db.models.UserMembership.all.mockResolvedValue([
+      membership({}),
+      membership({ remindEnabled: false }),
+    ]);
+    db.models.Notification.first
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ id: 'existing' });
+    db.models.Notification.create.mockImplementation(async (args) => {
+      created.push(args);
+      return { id: 'n1' };
+    });
+    db.models.PushSubscription.all.mockResolvedValue([]);
 
     // First run: memberships include disabled one but collect filters it;
     // only one candidate from enabled membership.
-    const first = await runReminderPipeline(db, {
+    const first = await runReminderPipeline(asReminderDb(db), {
       currentDate: new Date(2026, 5, 8),
       leadDays: [7],
       language: 'en',
@@ -414,11 +407,11 @@ describe('runReminderPipeline', () => {
     });
     expect(first.created).toBe(1);
     expect(first.skippedDuplicate).toBe(0);
-    expect(db.notification.create).toHaveBeenCalledTimes(1);
+    expect(db.models.Notification.create).toHaveBeenCalledTimes(1);
 
     // Simulate second call same day → duplicate
-    (db.notification.findFirst as jest.Mock).mockResolvedValue({ id: 'x' });
-    const second = await runReminderPipeline(db, {
+    db.models.Notification.first.mockResolvedValue({ id: 'x' });
+    const second = await runReminderPipeline(asReminderDb(db), {
       currentDate: new Date(2026, 5, 8),
       leadDays: [7],
       language: 'en',
@@ -429,19 +422,15 @@ describe('runReminderPipeline', () => {
   });
 
   it('does not pass remindEnabled=false rows when query filters (integration-shaped)', async () => {
-    const findMany = jest.fn().mockResolvedValue([]);
-    const db: ReminderPrisma = {
-      userMembership: { findMany },
-      notification: {
-        findFirst: jest.fn(),
-        create: jest.fn(),
-      },
-      pushSubscription: { findMany: jest.fn().mockResolvedValue([]) },
-    };
+    const db = createMockDb();
+    db.models.UserMembership.all.mockResolvedValue([]);
+    db.models.PushSubscription.all.mockResolvedValue([]);
 
-    await runReminderPipeline(db, { currentDate: new Date(2026, 5, 8) });
+    await runReminderPipeline(asReminderDb(db), {
+      currentDate: new Date(2026, 5, 8),
+    });
 
-    expect(findMany).toHaveBeenCalledWith(
+    expect(db.models.UserMembership.all).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
           remindEnabled: true,
@@ -463,16 +452,13 @@ describe('runReminderPipeline', () => {
         },
       ],
     });
-    const db: ReminderPrisma = {
-      userMembership: { findMany: jest.fn().mockResolvedValue([m]) },
-      notification: {
-        findFirst: jest.fn().mockResolvedValue(null),
-        create: jest.fn().mockResolvedValue({ id: 'n1' }),
-      },
-      pushSubscription: { findMany: jest.fn().mockResolvedValue([]) },
-    };
+    const db = createMockDb();
+    db.models.UserMembership.all.mockResolvedValue([m]);
+    db.models.Notification.first.mockResolvedValue(null);
+    db.models.Notification.create.mockResolvedValue({ id: 'n1' });
+    db.models.PushSubscription.all.mockResolvedValue([]);
 
-    const firstDay = await runReminderPipeline(db, {
+    const firstDay = await runReminderPipeline(asReminderDb(db), {
       currentDate: new Date(2026, 5, 8),
       notifyOnActive: true,
       leadDays: [7, 3, 1],
@@ -483,8 +469,8 @@ describe('runReminderPipeline', () => {
     expect(firstDay.created).toBe(1);
 
     for (const day of [9, 12, 15, 20, 22]) {
-      (db.notification.create as jest.Mock).mockClear();
-      const mid = await runReminderPipeline(db, {
+      db.models.Notification.create.mockClear();
+      const mid = await runReminderPipeline(asReminderDb(db), {
         currentDate: new Date(2026, 5, day),
         notifyOnActive: true,
         leadDays: [7, 3, 1],
@@ -493,7 +479,7 @@ describe('runReminderPipeline', () => {
       });
       expect(mid.candidates).toBe(0);
       expect(mid.created).toBe(0);
-      expect(db.notification.create).not.toHaveBeenCalled();
+      expect(db.models.Notification.create).not.toHaveBeenCalled();
     }
   });
 
@@ -511,16 +497,13 @@ describe('runReminderPipeline', () => {
     m.user.notifyEmail = false;
 
     const sendEmail = jest.fn().mockResolvedValue(true);
-    const db: ReminderPrisma = {
-      userMembership: { findMany: jest.fn().mockResolvedValue([m]) },
-      notification: {
-        findFirst: jest.fn().mockResolvedValue(null),
-        create: jest.fn().mockResolvedValue({ id: 'n1' }),
-      },
-      pushSubscription: { findMany: jest.fn().mockResolvedValue([]) },
-    };
+    const db = createMockDb();
+    db.models.UserMembership.all.mockResolvedValue([m]);
+    db.models.Notification.first.mockResolvedValue(null);
+    db.models.Notification.create.mockResolvedValue({ id: 'n1' });
+    db.models.PushSubscription.all.mockResolvedValue([]);
 
-    const result = await runReminderPipeline(db, {
+    const result = await runReminderPipeline(asReminderDb(db), {
       currentDate: new Date(2026, 5, 8),
       leadDays: [7],
       sendEmail,

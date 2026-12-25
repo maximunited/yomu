@@ -1,34 +1,36 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/admin-auth';
-import { prisma } from '@/lib/prisma';
+import { db } from '@/prisma/db';
 import { captureException } from '@/lib/monitoring';
 import {
   capUrlAuditJobs,
   runUrlAudit,
   type UrlAuditJob,
 } from '@/lib/url-audit';
-import type { Prisma } from '@prisma/client';
+
+type ReportJson = Parameters<
+  typeof db.orm.public.UrlAuditReport.create
+>[0]['report'];
 
 const LATEST_ID = 'latest';
 const PERSISTENCE = 'database' as const;
 
 async function readLastReport(): Promise<unknown | null> {
-  const row = await prisma.urlAuditReport.findUnique({
-    where: { id: LATEST_ID },
-  });
+  const row = await db.orm.public.UrlAuditReport.where({
+    id: LATEST_ID,
+  }).first();
   return row?.report ?? null;
 }
 
 async function writeLastReport(report: unknown, checkedAt: Date) {
-  await prisma.urlAuditReport.upsert({
-    where: { id: LATEST_ID },
+  await db.orm.public.UrlAuditReport.upsert({
     create: {
       id: LATEST_ID,
-      report: report as Prisma.InputJsonValue,
+      report: report as unknown as ReportJson,
       checkedAt,
     },
     update: {
-      report: report as Prisma.InputJsonValue,
+      report: report as unknown as ReportJson,
       checkedAt,
     },
   });
@@ -86,20 +88,14 @@ export async function POST(request: NextRequest) {
     }
 
     const [brands, benefits] = await Promise.all([
-      prisma.brand.findMany({
-        select: { id: true, name: true, website: true },
-        where: { isActive: true },
-      }),
-      prisma.benefit.findMany({
-        select: {
-          id: true,
-          title: true,
-          url: true,
-          lastChecked: true,
-          brand: { select: { name: true } },
-        },
-        where: { isActive: true, url: { not: null } },
-      }),
+      db.orm.public.Brand.where({ isActive: true })
+        .select('id', 'name', 'website')
+        .all(),
+      db.orm.public.Benefit.where({ isActive: true })
+        .where((benefit) => benefit.url.isNotNull())
+        .select('id', 'title', 'url', 'lastChecked')
+        .include('brand', (brand) => brand.select('name'))
+        .all(),
     ]);
 
     const jobs: UrlAuditJob[] = [];

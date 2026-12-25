@@ -1,14 +1,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
+import { getMockDb } from '../../utils/mock-db';
 import { NextRequest } from 'next/server';
 import { GET } from '@/app/api/test-prisma/route';
-
-jest.mock('@/lib/prisma', () => ({
-  prisma: {
-    brand: {
-      count: jest.fn(),
-    },
-  },
-}));
 
 jest.mock('@/lib/admin-auth', () => ({
   requireAdmin: jest.fn(),
@@ -19,7 +12,7 @@ const createMockRequest = () => {
 };
 
 describe('/api/test-prisma', () => {
-  const mockPrisma = require('@/lib/prisma').prisma;
+  const { models } = getMockDb();
   const { requireAdmin } = require('@/lib/admin-auth');
 
   beforeEach(() => {
@@ -36,7 +29,7 @@ describe('/api/test-prisma', () => {
 
     const response = await GET(createMockRequest());
     expect(response.status).toBe(401);
-    expect(mockPrisma.brand.count).not.toHaveBeenCalled();
+    expect(models.Brand.aggregate).not.toHaveBeenCalled();
   });
 
   it('should return 403 when authenticated but not admin', async () => {
@@ -48,11 +41,11 @@ describe('/api/test-prisma', () => {
 
     const response = await GET(createMockRequest());
     expect(response.status).toBe(403);
-    expect(mockPrisma.brand.count).not.toHaveBeenCalled();
+    expect(models.Brand.aggregate).not.toHaveBeenCalled();
   });
 
   it('should return success response when database connection works', async () => {
-    mockPrisma.brand.count.mockResolvedValue(5);
+    models.Brand.aggregate.mockResolvedValue({ brandCount: 5 });
 
     const request = createMockRequest();
     const response = await GET(request);
@@ -64,12 +57,12 @@ describe('/api/test-prisma', () => {
       message: 'prismaConnectionSuccess',
       brandCount: 5,
     });
-    expect(mockPrisma.brand.count).toHaveBeenCalledTimes(1);
+    expect(models.Brand.aggregate).toHaveBeenCalledTimes(1);
   });
 
   it('should return error response when database connection fails', async () => {
     const mockError = new Error('Database connection failed');
-    mockPrisma.brand.count.mockRejectedValue(mockError);
+    models.Brand.aggregate.mockRejectedValue(mockError);
 
     const consoleSpy = jest
       .spyOn(console, 'error')
@@ -85,14 +78,14 @@ describe('/api/test-prisma', () => {
       message: 'prismaConnectionFailed',
       error: 'Database connection failed',
     });
-    expect(mockPrisma.brand.count).toHaveBeenCalledTimes(1);
+    expect(models.Brand.aggregate).toHaveBeenCalledTimes(1);
     expect(consoleSpy).toHaveBeenCalledWith('Prisma test error:', mockError);
 
     consoleSpy.mockRestore();
   });
 
   it('should handle non-Error exceptions', async () => {
-    mockPrisma.brand.count.mockRejectedValue('String error');
+    models.Brand.aggregate.mockRejectedValue('String error');
 
     const consoleSpy = jest
       .spyOn(console, 'error')
@@ -113,7 +106,7 @@ describe('/api/test-prisma', () => {
   });
 
   it('should handle zero brand count', async () => {
-    mockPrisma.brand.count.mockResolvedValue(0);
+    models.Brand.aggregate.mockResolvedValue({ brandCount: 0 });
 
     const request = createMockRequest();
     const response = await GET(request);

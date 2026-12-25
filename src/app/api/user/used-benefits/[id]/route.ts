@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { getOrCreateUser } from '@/lib/clerk-user';
-import { prisma } from '@/lib/prisma';
+import { db } from '@/prisma/db';
+import { requireRow } from '@/lib/require-row';
 
 export async function DELETE(
   request: NextRequest,
@@ -18,14 +19,13 @@ export async function DELETE(
     const user = await getOrCreateUser(clerkUserId);
 
     // Delete the used benefit record
-    const deletedUsedBenefit = await prisma.usedBenefit.delete({
-      where: {
-        userId_benefitId: {
-          userId: user.id,
-          benefitId: benefitId,
-        },
-      },
-    });
+    const deletedUsedBenefit = requireRow(
+      await db.orm.public.UsedBenefit.where({
+        userId: user.id,
+        benefitId,
+      }).deleteFirst(),
+      'UsedBenefit'
+    );
 
     return NextResponse.json({
       message: 'benefitUnmarked',

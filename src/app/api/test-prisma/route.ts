@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
+import { db } from '@/prisma/db';
 import { requireAdmin } from '@/lib/admin-auth';
 
 export async function GET(_request: NextRequest) {
@@ -7,12 +7,14 @@ export async function GET(_request: NextRequest) {
   if (!gate.ok) return gate.response;
 
   try {
-    const brandCount = await prisma.brand.count();
+    const { brandCount } = await db.orm.public.Brand.aggregate((brand) => ({
+      brandCount: brand.count(),
+    }));
 
     return NextResponse.json({
       success: true,
       message: 'prismaConnectionSuccess',
-      brandCount: brandCount,
+      brandCount,
     });
   } catch (error) {
     console.error('Prisma test error:', error);

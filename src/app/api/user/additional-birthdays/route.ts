@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { getOrCreateUser } from '@/lib/clerk-user';
-import { prisma } from '@/lib/prisma';
+import { db } from '@/prisma/db';
 
 export const MAX_ADDITIONAL_BIRTHDAYS = 10;
 
@@ -26,17 +26,12 @@ export async function GET() {
     }
     const dbUser = await getOrCreateUser(clerkUserId);
 
-    const additionalBirthdays = await prisma.additionalBirthday.findMany({
-      where: { userId: dbUser.id },
-      orderBy: { createdAt: 'asc' },
-      select: {
-        id: true,
-        label: true,
-        dateOfBirth: true,
-        createdAt: true,
-        updatedAt: true,
-      },
-    });
+    const additionalBirthdays = await db.orm.public.AdditionalBirthday.where({
+      userId: dbUser.id,
+    })
+      .orderBy((birthday) => birthday.createdAt.asc())
+      .select('id', 'label', 'dateOfBirth', 'createdAt', 'updatedAt')
+      .all();
 
     return NextResponse.json({ additionalBirthdays });
   } catch (error) {
@@ -75,30 +70,30 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const created = await prisma.$transaction(async (tx) => {
+    const created = await db.transaction(async (tx) => {
       // Serialize creates per user so concurrent POSTs cannot soft-cap race past 10.
-      await tx.$executeRaw`SELECT 1 FROM "User" WHERE id = ${dbUser.id} FOR UPDATE`;
+      await tx.orm.public.User.where({ id: dbUser.id })
+        .select('id')
+        .forUpdate()
+        .first();
 
-      const existingCount = await tx.additionalBirthday.count({
-        where: { userId: dbUser.id },
-      });
+      const { existingCount } = await tx.orm.public.AdditionalBirthday.where({
+        userId: dbUser.id,
+      }).aggregate((birthday) => ({ existingCount: birthday.count() }));
       if (existingCount >= MAX_ADDITIONAL_BIRTHDAYS) {
         throw new AdditionalBirthdayLimitError();
       }
 
-      return tx.additionalBirthday.create({
-        data: {
-          userId: dbUser.id,
-          label,
-          dateOfBirth,
-        },
-        select: {
-          id: true,
-          label: true,
-          dateOfBirth: true,
-          createdAt: true,
-          updatedAt: true,
-        },
+      return tx.orm.public.AdditionalBirthday.select(
+        'id',
+        'label',
+        'dateOfBirth',
+        'createdAt',
+        'updatedAt'
+      ).create({
+        userId: dbUser.id,
+        label,
+        dateOfBirth,
       });
     });
 

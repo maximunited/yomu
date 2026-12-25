@@ -1,3 +1,4 @@
+import { getMockDb } from '../../utils/mock-db';
 import { PUT, GET } from '@/app/api/user/profile/route';
 /* eslint-disable @typescript-eslint/no-require-imports */
 /* eslint-disable @typescript-eslint/no-unused-vars */
@@ -20,21 +21,10 @@ jest.mock('@/lib/clerk-user', () => ({
   ),
 }));
 
-// Mock prisma
-jest.mock('@/lib/prisma', () => ({
-  prisma: {
-    user: {
-      findFirst: jest.fn(),
-      findUnique: jest.fn(),
-      update: jest.fn(),
-    },
-  },
-}));
-
 describe('/api/user/profile Enhanced Tests', () => {
   const mockAuth = require('@clerk/nextjs/server').auth;
   const mockGetOrCreateUser = require('@/lib/clerk-user').getOrCreateUser;
-  const { prisma } = require('@/lib/prisma');
+  const { models } = getMockDb();
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -56,7 +46,7 @@ describe('/api/user/profile Enhanced Tests', () => {
 
   describe('PUT /api/user/profile', () => {
     it('should update profile with valid session', async () => {
-      prisma.user.update.mockResolvedValue({
+      models.User.updateFirst.mockResolvedValue({
         id: 'user-123',
         name: 'Updated Name',
         email: 'test@example.com',
@@ -87,7 +77,7 @@ describe('/api/user/profile Enhanced Tests', () => {
       expect(response.status).toBe(200);
       expect(data.message).toBe('profileUpdatedSuccessfully');
       expect(data.user.name).toBe('Updated Name');
-      expect(prisma.user.update).toHaveBeenCalledWith({
+      expect(models.User.updateFirst).toHaveBeenCalledWith({
         where: { id: 'user-123' },
         data: {
           name: 'Updated Name',
@@ -99,7 +89,7 @@ describe('/api/user/profile Enhanced Tests', () => {
     });
 
     it('should handle anniversary date correctly', async () => {
-      prisma.user.update.mockResolvedValue({
+      models.User.updateFirst.mockResolvedValue({
         id: 'user-123',
         name: 'Test User',
         anniversaryDate: new Date('2020-06-15'),
@@ -124,7 +114,7 @@ describe('/api/user/profile Enhanced Tests', () => {
       const data = await response.json();
 
       expect(response.status).toBe(200);
-      expect(prisma.user.update).toHaveBeenCalledWith({
+      expect(models.User.updateFirst).toHaveBeenCalledWith({
         where: { id: 'user-123' },
         data: {
           name: 'Test User',
@@ -154,7 +144,7 @@ describe('/api/user/profile Enhanced Tests', () => {
     });
 
     it('should handle database errors gracefully', async () => {
-      prisma.user.update.mockRejectedValue(new Error('Database error'));
+      models.User.updateFirst.mockRejectedValue(new Error('Database error'));
 
       const request = new NextRequest(
         'http://localhost:3000/api/user/profile',
@@ -186,7 +176,7 @@ describe('/api/user/profile Enhanced Tests', () => {
     });
 
     it('should handle profile picture updates', async () => {
-      prisma.user.update.mockResolvedValue({
+      models.User.updateFirst.mockResolvedValue({
         id: 'user-123',
         name: 'Test User',
         profilePicture: 'base64-image-data',
@@ -209,7 +199,7 @@ describe('/api/user/profile Enhanced Tests', () => {
       const data = await response.json();
 
       expect(response.status).toBe(200);
-      expect(prisma.user.update).toHaveBeenCalledWith({
+      expect(models.User.updateFirst).toHaveBeenCalledWith({
         where: { id: 'user-123' },
         data: expect.objectContaining({
           profilePicture: 'base64-image-data',
@@ -220,7 +210,7 @@ describe('/api/user/profile Enhanced Tests', () => {
 
   describe('GET /api/user/profile', () => {
     it('should return user profile with valid session', async () => {
-      prisma.user.findUnique.mockResolvedValue({
+      models.User.first.mockResolvedValue({
         id: 'user-123',
         name: 'Test User',
         email: 'test@example.com',
@@ -250,7 +240,7 @@ describe('/api/user/profile Enhanced Tests', () => {
     });
 
     it('should handle user not found', async () => {
-      prisma.user.findUnique.mockResolvedValue(null);
+      models.User.first.mockResolvedValue(null);
 
       const request = new NextRequest('http://localhost:3000/api/user/profile');
       const response = await GET(request);

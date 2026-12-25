@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { or } from '@prisma/orm-postgres/orm-client';
 import { auth } from '@clerk/nextjs/server';
 import { getOrCreateUser } from '@/lib/clerk-user';
-import { prisma } from '@/lib/prisma';
+import { db } from '@/prisma/db';
+import { requireRow } from '@/lib/require-row';
 
 export async function POST(request: NextRequest) {
   try {
@@ -19,13 +21,8 @@ export async function POST(request: NextRequest) {
     console.log('Received customMemberships:', customMemberships);
 
     // First, deactivate all existing memberships for this user
-    await prisma.userMembership.updateMany({
-      where: {
-        userId: userId,
-      },
-      data: {
-        isActive: false,
-      },
+    await db.orm.public.UserMembership.where({ userId }).updateAndCount({
+      isActive: false,
     });
 
     const results = [];
@@ -37,21 +34,14 @@ export async function POST(request: NextRequest) {
       const brandMemberships = await Promise.all(
         brandIds.map(async (brandId) => {
           // Check if brand exists by ID and get its partnerships
-          const brand = await prisma.brand.findUnique({
-            where: { id: brandId },
-            include: {
-              partnershipsFrom: {
-                include: {
-                  brandB: true,
-                },
-              },
-              partnershipsTo: {
-                include: {
-                  brandA: true,
-                },
-              },
-            },
-          });
+          const brand = await db.orm.public.Brand.where({ id: brandId })
+            .include('partnershipsFrom', (partnership) =>
+              partnership.include('brandB')
+            )
+            .include('partnershipsTo', (partnership) =>
+              partnership.include('brandA')
+            )
+            .first();
 
           if (!brand) {
             console.log(`Brand with ID ${brandId} not found`);
@@ -61,13 +51,8 @@ export async function POST(request: NextRequest) {
           const membershipsToCreate = [];
 
           // Create membership for the main brand
-          const mainMembership = await prisma.userMembership.upsert({
-            where: {
-              userId_brandId: {
-                userId: userId,
-                brandId: brand.id,
-              },
-            },
+          const mainMembership = await db.orm.public.UserMembership.upsert({
+            conflictOn: ['userId', 'brandId'],
             update: {
               isActive: true,
             },
@@ -102,22 +87,18 @@ export async function POST(request: NextRequest) {
             );
 
             for (const partnerBrand of partnerBrands) {
-              const partnerMembership = await prisma.userMembership.upsert({
-                where: {
-                  userId_brandId: {
+              const partnerMembership =
+                await db.orm.public.UserMembership.upsert({
+                  conflictOn: ['userId', 'brandId'],
+                  update: {
+                    isActive: true,
+                  },
+                  create: {
                     userId: userId,
                     brandId: partnerBrand.id,
+                    isActive: true,
                   },
-                },
-                update: {
-                  isActive: true,
-                },
-                create: {
-                  userId: userId,
-                  brandId: partnerBrand.id,
-                  isActive: true,
-                },
-              });
+                });
 
               membershipsToCreate.push(partnerMembership);
             }
@@ -146,8 +127,8 @@ export async function POST(request: NextRequest) {
           }
 
           // Create custom membership
-          const createdCustomMembership = await prisma.customMembership.create({
-            data: {
+          const createdCustomMembership =
+            await db.orm.public.CustomMembership.create({
               userId: userId,
               name: customMembership.name,
               description: customMembership.description,
@@ -156,16 +137,13 @@ export async function POST(request: NextRequest) {
               type: customMembership.type || 'free',
               cost: customMembership.cost || null,
               isActive: true,
-            },
-          });
+            });
 
           // Create user membership for the custom membership
-          const userMembership = await prisma.userMembership.create({
-            data: {
-              userId: userId,
-              customMembershipId: createdCustomMembership.id,
-              isActive: true,
-            },
+          const userMembership = await db.orm.public.UserMembership.create({
+            userId: userId,
+            customMembershipId: createdCustomMembership.id,
+            isActive: true,
           });
 
           return userMembership;
@@ -208,28 +186,22 @@ export async function GET(request: NextRequest) {
     const userId = dbUser.id;
 
     // Get regular brand memberships
-    const brandMemberships = await prisma.userMembership.findMany({
-      where: {
-        userId: userId,
-        isActive: true,
-        brandId: { not: null },
-      },
-      include: {
-        brand: true,
-      },
-    });
+    const brandMemberships = await db.orm.public.UserMembership.where({
+      userId,
+      isActive: true,
+    })
+      .where((membership) => membership.brandId.isNotNull())
+      .include('brand')
+      .all();
 
     // Get custom memberships
-    const customMemberships = await prisma.userMembership.findMany({
-      where: {
-        userId: userId,
-        isActive: true,
-        customMembershipId: { not: null },
-      },
-      include: {
-        customMembership: true,
-      },
-    });
+    const customMemberships = await db.orm.public.UserMembership.where({
+      userId,
+      isActive: true,
+    })
+      .where((membership) => membership.customMembershipId.isNotNull())
+      .include('customMembership')
+      .all();
 
     // Transform custom memberships to match brand membership format
     const transformedCustomMemberships = customMemberships.map(
@@ -312,14 +284,16 @@ export async function PATCH(request: NextRequest) {
 
     // GET flattens custom memberships as brandId=customMembership.id, so accept
     // brandId as either a real brand id or a custom membership id.
-    const existing = await prisma.userMembership.findFirst({
-      where: brandId
-        ? {
-            userId,
-            OR: [{ brandId }, { customMembershipId: brandId }],
-          }
-        : { userId, customMembershipId: customMembershipId as string },
-    });
+    const existing = await db.orm.public.UserMembership.where({ userId })
+      .where((membership) =>
+        brandId
+          ? or(
+              membership.brandId.eq(brandId),
+              membership.customMembershipId.eq(brandId)
+            )
+          : membership.customMembershipId.eq(customMembershipId as string)
+      )
+      .first();
 
     if (!existing) {
       return NextResponse.json(
@@ -328,10 +302,12 @@ export async function PATCH(request: NextRequest) {
       );
     }
 
-    const updated = await prisma.userMembership.update({
-      where: { id: existing.id },
-      data: { remindEnabled },
-    });
+    const updated = requireRow(
+      await db.orm.public.UserMembership.where({ id: existing.id }).updateFirst(
+        { remindEnabled }
+      ),
+      'UserMembership'
+    );
 
     return NextResponse.json({ membership: updated });
   } catch (error) {

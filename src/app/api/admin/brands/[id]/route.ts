@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { or } from '@prisma/orm-postgres/orm-client';
 import { requireAdmin } from '@/lib/admin-auth';
-import { prisma } from '@/lib/prisma';
+import { db } from '@/prisma/db';
+import { requireRow } from '@/lib/require-row';
 
 export async function GET(
   request: NextRequest,
@@ -11,18 +13,13 @@ export async function GET(
     if (!gate.ok) return gate.response;
 
     const { id } = await params;
-    const brand = await prisma.brand.findUnique({
-      where: { id },
-      include: {
-        benefits: true,
-        partnershipsTo: {
-          include: { brandA: true },
-        },
-        partnershipsFrom: {
-          include: { brandB: true },
-        },
-      },
-    });
+    const brand = await db.orm.public.Brand.where({ id })
+      .include('benefits')
+      .include('partnershipsTo', (partnership) => partnership.include('brandA'))
+      .include('partnershipsFrom', (partnership) =>
+        partnership.include('brandB')
+      )
+      .first();
 
     if (!brand) {
       return NextResponse.json({ message: 'benefitNotFound' }, { status: 404 });
@@ -49,9 +46,8 @@ export async function PATCH(
     const body = await request.json();
     const { id } = await params;
 
-    const updatedBrand = await prisma.brand.update({
-      where: { id },
-      data: {
+    const updatedBrand = requireRow(
+      await db.orm.public.Brand.where({ id }).updateFirst({
         name: body.name,
         logoUrl: body.logoUrl,
         website: body.website,
@@ -62,8 +58,9 @@ export async function PATCH(
         actionLabel: body.actionLabel,
         isActive: body.isActive,
         updatedAt: new Date(),
-      },
-    });
+      }),
+      'Brand'
+    );
 
     return NextResponse.json(updatedBrand);
   } catch (error) {
@@ -86,24 +83,16 @@ export async function DELETE(
     const { id } = await params;
 
     // Delete related records first
-    await prisma.benefit.deleteMany({
-      where: { brandId: id },
-    });
+    await db.orm.public.Benefit.where({ brandId: id }).deleteAndCount();
 
-    await prisma.brandPartnership.deleteMany({
-      where: {
-        OR: [{ brandAId: id }, { brandBId: id }],
-      },
-    });
+    await db.orm.public.BrandPartnership.where((partnership) =>
+      or(partnership.brandAId.eq(id), partnership.brandBId.eq(id))
+    ).deleteAndCount();
 
-    await prisma.userMembership.deleteMany({
-      where: { brandId: id },
-    });
+    await db.orm.public.UserMembership.where({ brandId: id }).deleteAndCount();
 
     // Delete the brand
-    await prisma.brand.delete({
-      where: { id },
-    });
+    requireRow(await db.orm.public.Brand.where({ id }).deleteFirst(), 'Brand');
 
     return NextResponse.json({ message: 'brandDeletedSuccessfully' });
   } catch (error) {

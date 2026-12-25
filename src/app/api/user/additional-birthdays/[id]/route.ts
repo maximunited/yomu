@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { getOrCreateUser } from '@/lib/clerk-user';
-import { prisma } from '@/lib/prisma';
+import { db } from '@/prisma/db';
+import { requireRow } from '@/lib/require-row';
 
 function parseDateOfBirth(value: unknown): Date | null {
   if (typeof value !== 'string' || !value.trim()) return null;
@@ -22,9 +23,10 @@ export async function PUT(
     const { id } = await params;
     const body = await request.json();
 
-    const existing = await prisma.additionalBirthday.findFirst({
-      where: { id, userId: dbUser.id },
-    });
+    const existing = await db.orm.public.AdditionalBirthday.where({
+      id,
+      userId: dbUser.id,
+    }).first();
     if (!existing) {
       return NextResponse.json(
         { message: 'additionalBirthdayNotFound' },
@@ -54,17 +56,12 @@ export async function PUT(
       data.dateOfBirth = dateOfBirth;
     }
 
-    const updated = await prisma.additionalBirthday.update({
-      where: { id },
-      data,
-      select: {
-        id: true,
-        label: true,
-        dateOfBirth: true,
-        createdAt: true,
-        updatedAt: true,
-      },
-    });
+    const updated = requireRow(
+      await db.orm.public.AdditionalBirthday.where({ id })
+        .select('id', 'label', 'dateOfBirth', 'createdAt', 'updatedAt')
+        .updateFirst(data),
+      'AdditionalBirthday'
+    );
 
     return NextResponse.json({
       message: 'additionalBirthdayUpdated',
@@ -94,9 +91,10 @@ export async function DELETE(
     const dbUser = await getOrCreateUser(clerkUserId);
     const { id } = await params;
 
-    const existing = await prisma.additionalBirthday.findFirst({
-      where: { id, userId: dbUser.id },
-    });
+    const existing = await db.orm.public.AdditionalBirthday.where({
+      id,
+      userId: dbUser.id,
+    }).first();
     if (!existing) {
       return NextResponse.json(
         { message: 'additionalBirthdayNotFound' },
@@ -104,7 +102,10 @@ export async function DELETE(
       );
     }
 
-    await prisma.additionalBirthday.delete({ where: { id } });
+    requireRow(
+      await db.orm.public.AdditionalBirthday.where({ id }).deleteFirst(),
+      'AdditionalBirthday'
+    );
 
     return NextResponse.json({ message: 'additionalBirthdayDeleted' });
   } catch (error) {

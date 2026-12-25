@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/admin-auth';
-import { prisma } from '@/lib/prisma';
+import { db } from '@/prisma/db';
 import { captureException } from '@/lib/monitoring';
 
 /**
@@ -39,17 +39,16 @@ export async function PATCH(request: NextRequest) {
     }
 
     const now = new Date();
-    const result = await prisma.benefit.updateMany({
-      where: { id: { in: ids } },
-      data: {
-        verified,
-        lastChecked: verified ? now : null,
-        updatedAt: now,
-      },
+    const updated = await db.orm.public.Benefit.where((benefit) =>
+      benefit.id.in(ids)
+    ).updateAndCount({
+      verified,
+      lastChecked: verified ? now : null,
+      updatedAt: now,
     });
 
     return NextResponse.json({
-      updated: result.count,
+      updated,
       verified,
       lastChecked: verified ? now.toISOString() : null,
     });

@@ -1,10 +1,9 @@
-import { prisma } from './prisma';
+import { db } from '@/prisma/db';
+import { requireRow } from '@/lib/require-row';
 import { clerkClient } from '@clerk/nextjs/server';
 
 export async function getOrCreateUser(clerkUserId: string) {
-  let user = await prisma.user.findUnique({
-    where: { clerkId: clerkUserId },
-  });
+  let user = await db.orm.public.User.where({ clerkId: clerkUserId }).first();
 
   if (user) return user;
 
@@ -16,7 +15,7 @@ export async function getOrCreateUser(clerkUserId: string) {
     `${clerkUser.firstName ?? ''} ${clerkUser.lastName ?? ''}`.trim();
 
   if (email) {
-    user = await prisma.user.findUnique({ where: { email } });
+    user = await db.orm.public.User.where({ email }).first();
     if (user) {
       // Only link legacy rows that have no Clerk owner yet.
       // Never overwrite an existing clerkId (account takeover).
@@ -26,20 +25,20 @@ export async function getOrCreateUser(clerkUserId: string) {
         );
       }
       if (!user.clerkId) {
-        return prisma.user.update({
-          where: { id: user.id },
-          data: { clerkId: clerkUserId },
-        });
+        return requireRow(
+          await db.orm.public.User.where({ id: user.id }).updateFirst({
+            clerkId: clerkUserId,
+          }),
+          'User'
+        );
       }
       return user;
     }
   }
 
-  return prisma.user.create({
-    data: {
-      clerkId: clerkUserId,
-      email,
-      name: name || null,
-    },
+  return db.orm.public.User.create({
+    clerkId: clerkUserId,
+    email,
+    name: name || null,
   });
 }

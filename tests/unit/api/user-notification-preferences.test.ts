@@ -11,22 +11,14 @@ jest.mock('@/lib/clerk-user', () => ({
   ),
 }));
 
-jest.mock('@/lib/prisma', () => ({
-  prisma: {
-    user: {
-      findUnique: jest.fn(),
-      update: jest.fn(),
-    },
-  },
-}));
-
+import { getMockDb } from '../../utils/mock-db';
 import { GET, PATCH } from '@/app/api/user/notification-preferences/route';
 import { NextRequest } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 
 describe('/api/user/notification-preferences', () => {
   /* eslint-disable @typescript-eslint/no-require-imports */
-  const { prisma } = require('@/lib/prisma');
+  const { models } = getMockDb();
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -34,7 +26,7 @@ describe('/api/user/notification-preferences', () => {
   });
 
   it('GET returns persisted preferences', async () => {
-    prisma.user.findUnique.mockResolvedValue({
+    models.User.first.mockResolvedValue({
       notifyEmail: true,
       notifyPush: false,
       notifySms: true,
@@ -54,7 +46,7 @@ describe('/api/user/notification-preferences', () => {
   });
 
   it('PATCH updates notification fields', async () => {
-    prisma.user.update.mockResolvedValue({
+    models.User.updateFirst.mockResolvedValue({
       notifyEmail: false,
       notifyPush: true,
       notifySms: false,
@@ -75,7 +67,7 @@ describe('/api/user/notification-preferences', () => {
 
     expect(res.status).toBe(200);
     expect(data.preferences.email).toBe(false);
-    expect(prisma.user.update).toHaveBeenCalledWith(
+    expect(models.User.updateFirst).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: 'user-1' },
         data: { notifyEmail: false, notifyPush: true },

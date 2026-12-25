@@ -1,17 +1,9 @@
+import { getMockDb } from '../../utils/mock-db';
 import { GET } from '@/app/api/benefits/[id]/route';
 import { NextRequest } from 'next/server';
 
-// Mock Prisma
-jest.mock('@/lib/prisma', () => ({
-  prisma: {
-    benefit: {
-      findUnique: jest.fn(),
-    },
-  },
-}));
-
 describe('/api/benefits/[id]', () => {
-  const { prisma } = require('@/lib/prisma');
+  const { models } = getMockDb();
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -37,7 +29,7 @@ describe('/api/benefits/[id]', () => {
       },
     };
 
-    prisma.benefit.findUnique.mockResolvedValue(mockBenefit);
+    models.Benefit.first.mockResolvedValue(mockBenefit);
 
     const request = new NextRequest(
       'http://localhost:3000/api/benefits/benefit1'
@@ -52,7 +44,7 @@ describe('/api/benefits/[id]', () => {
     expect(data.title).toBe('Birthday Discount');
     expect(data.brand.name).toBe('Test Brand');
     expect(data.validityType).toBe('birthday_exact_date');
-    expect(prisma.benefit.findUnique).toHaveBeenCalledWith({
+    expect(models.Benefit.first).toHaveBeenCalledWith({
       where: { id: 'benefit1' },
       include: {
         brand: {
@@ -70,7 +62,7 @@ describe('/api/benefits/[id]', () => {
   });
 
   it('should return 404 when benefit not found', async () => {
-    prisma.benefit.findUnique.mockResolvedValue(null);
+    models.Benefit.first.mockResolvedValue(null);
 
     const request = new NextRequest(
       'http://localhost:3000/api/benefits/nonexistent'
@@ -85,7 +77,7 @@ describe('/api/benefits/[id]', () => {
   });
 
   it('should handle database errors', async () => {
-    prisma.benefit.findUnique.mockRejectedValue(new Error('Database error'));
+    models.Benefit.first.mockRejectedValue(new Error('Database error'));
 
     const request = new NextRequest(
       'http://localhost:3000/api/benefits/benefit1'
@@ -119,7 +111,7 @@ describe('/api/benefits/[id]', () => {
       },
     };
 
-    prisma.benefit.findUnique.mockResolvedValue(mockBenefit);
+    models.Benefit.first.mockResolvedValue(mockBenefit);
 
     const request = new NextRequest(
       'http://localhost:3000/api/benefits/benefit1'
@@ -168,7 +160,7 @@ describe('/api/benefits/[id]', () => {
       },
     };
 
-    prisma.benefit.findUnique.mockResolvedValue(mockBenefit);
+    models.Benefit.first.mockResolvedValue(mockBenefit);
 
     const request = new NextRequest(
       'http://localhost:3000/api/benefits/benefit2'
@@ -185,7 +177,7 @@ describe('/api/benefits/[id]', () => {
 
   it('should handle console error logging', async () => {
     const mockError = new Error('Database connection failed');
-    prisma.benefit.findUnique.mockRejectedValue(mockError);
+    models.Benefit.first.mockRejectedValue(mockError);
 
     const consoleSpy = jest
       .spyOn(console, 'error')
@@ -227,7 +219,7 @@ describe('/api/benefits/[id]', () => {
       },
     };
 
-    prisma.benefit.findUnique.mockResolvedValue(mockBenefit);
+    models.Benefit.first.mockResolvedValue(mockBenefit);
 
     const request = new NextRequest(
       'http://localhost:3000/api/benefits/special-id-123'
@@ -236,7 +228,7 @@ describe('/api/benefits/[id]', () => {
       params: Promise.resolve({ id: 'special-id-123' }),
     });
 
-    expect(prisma.benefit.findUnique).toHaveBeenCalledWith({
+    expect(models.Benefit.first).toHaveBeenCalledWith({
       where: { id: 'special-id-123' },
       include: {
         brand: {
@@ -273,7 +265,7 @@ describe('/api/benefits/[id]', () => {
       },
     };
 
-    prisma.benefit.findUnique.mockResolvedValue(mockBenefit);
+    models.Benefit.first.mockResolvedValue(mockBenefit);
 
     const request = new NextRequest(
       'http://localhost:3000/api/benefits/benefit1'

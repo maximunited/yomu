@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { getOrCreateUser } from '@/lib/clerk-user';
-import { prisma } from '@/lib/prisma';
+import { db } from '@/prisma/db';
+import { requireRow } from '@/lib/require-row';
 import {
   isBenefitAsOfQueryAllowed,
   parseAsOfDate,
@@ -39,63 +40,53 @@ export async function GET(request?: NextRequest) {
     const userDOB = dbUser.dateOfBirth ? new Date(dbUser.dateOfBirth) : null;
 
     // Get user's memberships
-    const userMemberships = await prisma.userMembership.findMany({
-      where: {
-        userId: userId,
-        isActive: true,
-      },
-      include: {
-        brand: {
-          include: {
-            benefits: {
-              where: {
-                isActive: true,
-              },
-            },
-          },
-        },
-      },
-    });
+    const userMemberships = await db.orm.public.UserMembership.where({
+      userId,
+      isActive: true,
+    })
+      .include('brand', (brand) =>
+        brand.include('benefits', (benefit) =>
+          benefit.where({ isActive: true })
+        )
+      )
+      .all();
 
     // Load all benefits from database
-    const benefits = await prisma.benefit.findMany({
-      where: {
-        isActive: true,
-      },
-      include: {
-        brand: {
-          select: {
-            id: true,
-            name: true,
-            logoUrl: true,
-            website: true,
-            category: true,
-            actionUrl: true,
-            actionType: true,
-            actionLabel: true,
-          },
-        },
-      },
-    });
+    const benefits = await db.orm.public.Benefit.where({ isActive: true })
+      .include('brand', (brand) =>
+        brand.select(
+          'id',
+          'name',
+          'logoUrl',
+          'website',
+          'category',
+          'actionUrl',
+          'actionType',
+          'actionLabel'
+        )
+      )
+      .all();
 
     // Transform benefits; attach server-computed Active/Upcoming window
     const transformedBenefits = benefits.map((benefit) => {
+      // Refined to-one includes are typed nullable; brandId is a required FK
+      const brand = requireRow(benefit.brand, 'Brand');
       const base = {
         id: benefit.id,
         title: benefit.title,
         description: benefit.description,
         brandId: benefit.brandId,
         brand: {
-          name: benefit.brand.name,
-          logoUrl: benefit.brand.logoUrl,
-          website: benefit.brand.website,
-          category: benefit.brand.category,
-          actionUrl: benefit.brand.actionUrl,
-          actionType: benefit.brand.actionType,
-          actionLabel: benefit.brand.actionLabel,
+          name: brand.name,
+          logoUrl: brand.logoUrl,
+          website: brand.website,
+          category: brand.category,
+          actionUrl: brand.actionUrl,
+          actionType: brand.actionType,
+          actionLabel: brand.actionLabel,
         },
         promoCode: benefit.promoCode,
-        url: benefit.url ?? benefit.brand.website,
+        url: benefit.url ?? brand.website,
         validityType: benefit.validityType || 'birthday_month',
         validityDuration: benefit.validityDuration,
         redemptionMethod: benefit.redemptionMethod,

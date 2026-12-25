@@ -1,16 +1,8 @@
+import { getMockDb } from '../../utils/mock-db';
 import { GET } from '@/app/api/brands/route';
 
-// Mock Prisma
-jest.mock('@/lib/prisma', () => ({
-  prisma: {
-    brand: {
-      findMany: jest.fn(),
-    },
-  },
-}));
-
 describe('/api/brands', () => {
-  const { prisma } = require('@/lib/prisma');
+  const { models } = getMockDb();
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -70,7 +62,7 @@ describe('/api/brands', () => {
       },
     ];
 
-    prisma.brand.findMany.mockResolvedValue(mockBrands);
+    models.Brand.all.mockResolvedValue(mockBrands);
 
     const response = await GET();
     const data = await response.json();
@@ -91,7 +83,7 @@ describe('/api/brands', () => {
     expect(partnerIds).toContain('brand2');
     expect(partnerIds).toContain('brand3');
 
-    expect(prisma.brand.findMany).toHaveBeenCalledWith({
+    expect(models.Brand.all).toHaveBeenCalledWith({
       where: {
         isActive: true,
       },
@@ -150,7 +142,7 @@ describe('/api/brands', () => {
       },
     ];
 
-    prisma.brand.findMany.mockResolvedValue(mockBrands);
+    models.Brand.all.mockResolvedValue(mockBrands);
 
     const response = await GET();
     const data = await response.json();
@@ -180,7 +172,7 @@ describe('/api/brands', () => {
       },
     ];
 
-    prisma.brand.findMany.mockResolvedValue(mockBrands);
+    models.Brand.all.mockResolvedValue(mockBrands);
 
     const response = await GET();
     const data = await response.json();
@@ -192,7 +184,7 @@ describe('/api/brands', () => {
   });
 
   it('should return empty array when no brands found', async () => {
-    prisma.brand.findMany.mockResolvedValue([]);
+    models.Brand.all.mockResolvedValue([]);
 
     const response = await GET();
     const data = await response.json();
@@ -204,7 +196,7 @@ describe('/api/brands', () => {
 
   it('should return error response when database query fails', async () => {
     const mockError = new Error('Database connection failed');
-    prisma.brand.findMany.mockRejectedValue(mockError);
+    models.Brand.all.mockRejectedValue(mockError);
 
     // Spy on console.error to verify error logging
     const consoleSpy = jest
@@ -255,7 +247,7 @@ describe('/api/brands', () => {
       },
     ];
 
-    prisma.brand.findMany.mockResolvedValue(mockBrands);
+    models.Brand.all.mockResolvedValue(mockBrands);
 
     const response = await GET();
     const data = await response.json();

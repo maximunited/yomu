@@ -1,11 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { getOrCreateUser } from '@/lib/clerk-user';
-import {
-  notificationInclude,
-  serializeNotification,
-} from '@/lib/notifications';
-import { prisma } from '@/lib/prisma';
+import { notificationsForUser } from '@/lib/notification-queries';
+import { serializeNotification } from '@/lib/notifications';
+import { db } from '@/prisma/db';
 
 export async function GET() {
   try {
@@ -15,11 +13,9 @@ export async function GET() {
     }
 
     const user = await getOrCreateUser(clerkUserId);
-    const rows = await prisma.notification.findMany({
-      where: { userId: user.id },
-      include: notificationInclude,
-      orderBy: { createdAt: 'desc' },
-    });
+    const rows = await notificationsForUser(user.id)
+      .orderBy((notification) => notification.createdAt.desc())
+      .all();
 
     return NextResponse.json({
       notifications: rows.map(serializeNotification),
@@ -49,12 +45,12 @@ export async function PATCH(request: NextRequest) {
     }
 
     const user = await getOrCreateUser(clerkUserId);
-    const result = await prisma.notification.updateMany({
-      where: { userId: user.id, isRead: false },
-      data: { isRead: true },
-    });
+    const updated = await db.orm.public.Notification.where({
+      userId: user.id,
+      isRead: false,
+    }).updateAndCount({ isRead: true });
 
-    return NextResponse.json({ updated: result.count });
+    return NextResponse.json({ updated });
   } catch (error) {
     console.error('Error marking notifications as read:', error);
     return NextResponse.json(

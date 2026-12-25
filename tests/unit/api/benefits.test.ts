@@ -16,28 +16,14 @@ jest.mock('@/lib/clerk-user', () => ({
   ),
 }));
 
-// Mock Prisma
-jest.mock('@/lib/prisma', () => ({
-  prisma: {
-    user: {
-      findFirst: jest.fn(),
-    },
-    userMembership: {
-      findMany: jest.fn(),
-    },
-    benefit: {
-      findMany: jest.fn(),
-    },
-  },
-}));
-
+import { getMockDb } from '../../utils/mock-db';
 import { GET } from '@/app/api/benefits/route';
 import { auth } from '@clerk/nextjs/server';
 import { getOrCreateUser } from '@/lib/clerk-user';
 import { setBenefitClock, resetBenefitClock } from '@/lib/benefit-validation';
 
 describe('/api/benefits', () => {
-  const { prisma } = require('@/lib/prisma');
+  const { models } = getMockDb();
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -104,8 +90,8 @@ describe('/api/benefits', () => {
       },
     ];
 
-    prisma.userMembership.findMany.mockResolvedValue(mockMemberships);
-    prisma.benefit.findMany.mockResolvedValue(mockBenefits);
+    models.UserMembership.all.mockResolvedValue(mockMemberships);
+    models.Benefit.all.mockResolvedValue(mockBenefits);
 
     // Spy on console.log to verify logging
     const consoleSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
@@ -187,8 +173,8 @@ describe('/api/benefits', () => {
       },
     ];
 
-    prisma.userMembership.findMany.mockResolvedValue([]);
-    prisma.benefit.findMany.mockResolvedValue(mockBenefits);
+    models.UserMembership.all.mockResolvedValue([]);
+    models.Benefit.all.mockResolvedValue(mockBenefits);
 
     const req = {
       nextUrl: {
@@ -220,8 +206,8 @@ describe('/api/benefits', () => {
     const originalNodeEnv = process.env.NODE_ENV;
     const originalAllow = process.env.ALLOW_BENEFIT_ASOF;
 
-    prisma.userMembership.findMany.mockResolvedValue([]);
-    prisma.benefit.findMany.mockResolvedValue([
+    models.UserMembership.all.mockResolvedValue([]);
+    models.Benefit.all.mockResolvedValue([
       {
         id: 'exact',
         title: 'Exact day',
@@ -304,8 +290,8 @@ describe('/api/benefits', () => {
       },
     ];
 
-    prisma.userMembership.findMany.mockResolvedValue([]);
-    prisma.benefit.findMany.mockResolvedValue(mockBenefits);
+    models.UserMembership.all.mockResolvedValue([]);
+    models.Benefit.all.mockResolvedValue(mockBenefits);
 
     // UTC evening of Jun 14 = already Jun 15 in Asia/Jerusalem
     setBenefitClock(new Date(Date.UTC(2024, 5, 14, 22, 30, 0)));
@@ -323,8 +309,8 @@ describe('/api/benefits', () => {
   });
 
   it('should honor allowlisted tz=UTC and ignore unknown tz', async () => {
-    prisma.userMembership.findMany.mockResolvedValue([]);
-    prisma.benefit.findMany.mockResolvedValue([]);
+    models.UserMembership.all.mockResolvedValue([]);
+    models.Benefit.all.mockResolvedValue([]);
 
     setBenefitClock(new Date(Date.UTC(2024, 5, 14, 22, 30, 0)));
 
@@ -380,8 +366,8 @@ describe('/api/benefits', () => {
       },
     ];
 
-    prisma.userMembership.findMany.mockResolvedValue([]);
-    prisma.benefit.findMany.mockResolvedValue(mockBenefits);
+    models.UserMembership.all.mockResolvedValue([]);
+    models.Benefit.all.mockResolvedValue(mockBenefits);
 
     const req = {
       nextUrl: {
@@ -404,8 +390,8 @@ describe('/api/benefits', () => {
       dateOfBirth: null,
     });
 
-    prisma.userMembership.findMany.mockResolvedValue([]);
-    prisma.benefit.findMany.mockResolvedValue([
+    models.UserMembership.all.mockResolvedValue([]);
+    models.Benefit.all.mockResolvedValue([
       {
         id: '1',
         title: 'Birthday Discount',
@@ -452,7 +438,7 @@ describe('/api/benefits', () => {
   });
 
   it('should handle user membership query errors', async () => {
-    prisma.userMembership.findMany.mockRejectedValue(
+    models.UserMembership.all.mockRejectedValue(
       new Error('Membership query failed')
     );
 
@@ -474,10 +460,8 @@ describe('/api/benefits', () => {
   });
 
   it('should handle benefit query errors', async () => {
-    prisma.userMembership.findMany.mockResolvedValue([]);
-    prisma.benefit.findMany.mockRejectedValue(
-      new Error('Benefit query failed')
-    );
+    models.UserMembership.all.mockResolvedValue([]);
+    models.Benefit.all.mockRejectedValue(new Error('Benefit query failed'));
 
     const consoleSpy = jest
       .spyOn(console, 'error')
@@ -517,8 +501,8 @@ describe('/api/benefits', () => {
       },
     ];
 
-    prisma.userMembership.findMany.mockResolvedValue([]);
-    prisma.benefit.findMany.mockResolvedValue(mockBenefits);
+    models.UserMembership.all.mockResolvedValue([]);
+    models.Benefit.all.mockResolvedValue(mockBenefits);
 
     const response = await GET();
     const data = await response.json();
@@ -555,12 +539,12 @@ describe('/api/benefits', () => {
   });
 
   it('should call Prisma methods with correct parameters', async () => {
-    prisma.userMembership.findMany.mockResolvedValue([]);
-    prisma.benefit.findMany.mockResolvedValue([]);
+    models.UserMembership.all.mockResolvedValue([]);
+    models.Benefit.all.mockResolvedValue([]);
 
     await GET();
 
-    expect(prisma.userMembership.findMany).toHaveBeenCalledWith({
+    expect(models.UserMembership.all).toHaveBeenCalledWith({
       where: {
         userId: 'session-user-id',
         isActive: true,
@@ -578,7 +562,7 @@ describe('/api/benefits', () => {
       },
     });
 
-    expect(prisma.benefit.findMany).toHaveBeenCalledWith({
+    expect(models.Benefit.all).toHaveBeenCalledWith({
       where: {
         isActive: true,
       },

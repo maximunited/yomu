@@ -4,9 +4,8 @@ import type { Contract } from './contract.d.js';
 import contractJson from './contract.json' with { type: 'json' };
 
 /**
- * Prisma 8 client. Existing routes still use the Prisma 7 client in
- * `@/lib/prisma`; both talk to the same database, so routes can move here one
- * at a time. Run `npm run prisma:contract` after editing prisma/schema.prisma.
+ * Prisma client. Run `npm run prisma:contract` after editing
+ * prisma/schema.prisma.
  */
 function createDb() {
   const url = process.env.DATABASE_URL;
@@ -28,3 +27,5 @@ export const db = globalForDb.prisma8 ?? createDb();
 if (process.env.NODE_ENV !== 'production') {
   globalForDb.prisma8 = db;
 }
+
+export type Db = typeof db;

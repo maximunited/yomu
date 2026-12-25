@@ -3,6 +3,7 @@
  * Reuses benefit-validation window rules; writes Notification rows
  * (optional email when RESEND_API_KEY is set).
  */
+import { and } from '@prisma/orm-postgres/orm-client';
 import {
   getObservedBirthday,
   isBenefitActive,
@@ -15,6 +16,8 @@ import {
   maybeSendReminderSms,
   type PushSubscriptionRow,
 } from '@/lib/notification-channels';
+import type { Db } from '@/prisma/db';
+import { requireRow } from '@/lib/require-row';
 
 export const REMINDER_TYPE_UPCOMING = 'reminder_upcoming';
 export const REMINDER_TYPE_ACTIVE = 'reminder_active';
@@ -345,20 +348,8 @@ export function collectReminderCandidates(
   return out;
 }
 
-export type ReminderPrisma = {
-  notification: {
-    findFirst: (args: unknown) => Promise<{ id: string } | null>;
-    create: (args: unknown) => Promise<{ id: string }>;
-  };
-  userMembership: {
-    findMany: (args: unknown) => Promise<MembershipForReminders[]>;
-  };
-  pushSubscription: {
-    findMany: (
-      args: unknown
-    ) => Promise<Array<PushSubscriptionRow & { userId: string }>>;
-  };
-};
+/** The part of the Prisma client the pipeline uses. */
+export type ReminderDb = Pick<Db, 'orm'>;
 
 export type ReminderRunResult = {
   scannedMemberships: number;
@@ -386,7 +377,7 @@ function dedupeKeyDay(date: Date): { gte: Date; lt: Date } {
 export { maybeSendReminderEmail } from '@/lib/notification-channels';
 
 export async function runReminderPipeline(
-  db: ReminderPrisma,
+  db: ReminderDb,
   options: {
     currentDate?: Date;
     leadDays?: number[];
@@ -415,41 +406,38 @@ export async function runReminderPipeline(
     errors: [],
   };
 
-  const memberships = await db.userMembership.findMany({
-    where: {
-      isActive: true,
-      remindEnabled: true,
-      brandId: { not: null },
-    },
-    include: {
-      user: {
-        select: {
-          id: true,
-          email: true,
-          dateOfBirth: true,
-          notifyEmail: true,
-          notifyPush: true,
-          notifySms: true,
-          phoneNumber: true,
-        },
-      },
-      brand: {
-        select: {
-          id: true,
-          name: true,
-          benefits: {
-            where: { isActive: true },
-            select: {
-              id: true,
-              title: true,
-              validityType: true,
-              isActive: true,
-            },
-          },
-        },
-      },
-    },
-  });
+  const membershipRows = await db.orm.public.UserMembership.where({
+    isActive: true,
+    remindEnabled: true,
+  })
+    .where((membership) => membership.brandId.isNotNull())
+    .include('user', (user) =>
+      user.select(
+        'id',
+        'email',
+        'dateOfBirth',
+        'notifyEmail',
+        'notifyPush',
+        'notifySms',
+        'phoneNumber'
+      )
+    )
+    .include('brand', (brand) =>
+      brand
+        .select('id', 'name')
+        .include('benefits', (benefit) =>
+          benefit
+            .where({ isActive: true })
+            .select('id', 'title', 'validityType', 'isActive')
+        )
+    )
+    .all();
+
+  // Refined to-one includes are typed nullable; userId is a required FK
+  const memberships = membershipRows.map((membership) => ({
+    ...membership,
+    user: requireRow(membership.user, 'User'),
+  }));
 
   result.scannedMemberships = memberships.length;
   const candidates = collectReminderCandidates(memberships, {
@@ -463,10 +451,11 @@ export async function runReminderPipeline(
   const userIds = [...new Set(candidates.map((c) => c.userId))];
   const pushRows =
     userIds.length > 0
-      ? await db.pushSubscription.findMany({
-          where: { userId: { in: userIds } },
-          select: { userId: true, endpoint: true, p256dh: true, auth: true },
-        })
+      ? await db.orm.public.PushSubscription.where((subscription) =>
+          subscription.userId.in(userIds)
+        )
+          .select('userId', 'endpoint', 'p256dh', 'auth')
+          .all()
       : [];
   const pushByUser = new Map<string, PushSubscriptionRow[]>();
   for (const row of pushRows) {
@@ -506,18 +495,19 @@ export async function runReminderPipeline(
         }
       }
 
-      const existing = await db.notification.findFirst({
-        where: {
-          userId: candidate.userId,
-          benefitId: candidate.benefitId,
-          type: candidate.reminderType,
-          createdAt: {
-            gte: createdAtRange.gte,
-            lt: createdAtRange.lt,
-          },
-        },
-        select: { id: true },
-      });
+      const existing = await db.orm.public.Notification.where({
+        userId: candidate.userId,
+        benefitId: candidate.benefitId,
+        type: candidate.reminderType,
+      })
+        .where((notification) =>
+          and(
+            notification.createdAt.gte(createdAtRange.gte),
+            notification.createdAt.lt(createdAtRange.lt)
+          )
+        )
+        .select('id')
+        .first();
 
       if (existing) {
         result.skippedDuplicate += 1;
@@ -525,16 +515,14 @@ export async function runReminderPipeline(
       }
 
       const copy = buildReminderCopy(candidate);
-      await db.notification.create({
-        data: {
-          userId: candidate.userId,
-          benefitId: candidate.benefitId,
-          type: candidate.reminderType,
-          title: copy.title,
-          message: copy.message,
-          scheduledFor: currentDate,
-          sentAt: currentDate,
-        },
+      await db.orm.public.Notification.create({
+        userId: candidate.userId,
+        benefitId: candidate.benefitId,
+        type: candidate.reminderType,
+        title: copy.title,
+        message: copy.message,
+        scheduledFor: currentDate,
+        sentAt: currentDate,
       });
       result.created += 1;
 

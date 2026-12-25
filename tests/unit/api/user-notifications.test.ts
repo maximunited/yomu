@@ -13,18 +13,7 @@ jest.mock('@/lib/clerk-user', () => ({
   ),
 }));
 
-jest.mock('@/lib/prisma', () => ({
-  prisma: {
-    notification: {
-      findMany: jest.fn(),
-      findFirst: jest.fn(),
-      update: jest.fn(),
-      updateMany: jest.fn(),
-      deleteMany: jest.fn(),
-    },
-  },
-}));
-
+import { getMockDb } from '../../utils/mock-db';
 import { GET, PATCH } from '@/app/api/user/notifications/route';
 import {
   DELETE,
@@ -36,7 +25,7 @@ import { REMINDER_TYPE_UPCOMING } from '@/lib/reminders';
 
 describe('/api/user/notifications', () => {
   /* eslint-disable @typescript-eslint/no-require-imports */
-  const { prisma } = require('@/lib/prisma');
+  const { models } = getMockDb();
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -46,7 +35,7 @@ describe('/api/user/notifications', () => {
   describe('GET', () => {
     it('returns notifications for the signed-in user', async () => {
       const createdAt = new Date('2026-08-14T10:00:00.000Z');
-      prisma.notification.findMany.mockResolvedValue([
+      models.Notification.all.mockResolvedValue([
         {
           id: 'n1',
           title: 'Reminder',
@@ -68,7 +57,7 @@ describe('/api/user/notifications', () => {
       expect(response.status).toBe(200);
       expect(data.notifications).toHaveLength(1);
       expect(data.notifications[0].uiType).toBe('warning');
-      expect(prisma.notification.findMany).toHaveBeenCalledWith(
+      expect(models.Notification.all).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { userId: 'user-1' },
         })
@@ -84,7 +73,7 @@ describe('/api/user/notifications', () => {
 
   describe('PATCH (mark all read)', () => {
     it('marks all unread notifications as read', async () => {
-      prisma.notification.updateMany.mockResolvedValue({ count: 2 });
+      models.Notification.updateAndCount.mockResolvedValue(2);
 
       const request = new NextRequest(
         'http://localhost/api/user/notifications',
@@ -98,7 +87,7 @@ describe('/api/user/notifications', () => {
 
       expect(response.status).toBe(200);
       expect(data.updated).toBe(2);
-      expect(prisma.notification.updateMany).toHaveBeenCalledWith({
+      expect(models.Notification.updateAndCount).toHaveBeenCalledWith({
         where: { userId: 'user-1', isRead: false },
         data: { isRead: true },
       });
@@ -119,7 +108,7 @@ describe('/api/user/notifications', () => {
 });
 
 describe('/api/user/notifications/[id]', () => {
-  const { prisma } = require('@/lib/prisma');
+  const { models } = getMockDb();
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -129,8 +118,8 @@ describe('/api/user/notifications/[id]', () => {
   describe('PATCH', () => {
     it('marks a single notification as read for the owner', async () => {
       const createdAt = new Date('2026-08-14T10:00:00.000Z');
-      prisma.notification.updateMany.mockResolvedValue({ count: 1 });
-      prisma.notification.findFirst.mockResolvedValue({
+      models.Notification.updateAndCount.mockResolvedValue(1);
+      models.Notification.first.mockResolvedValue({
         id: 'n1',
         title: 'Reminder',
         message: 'Benefit soon',
@@ -154,14 +143,14 @@ describe('/api/user/notifications/[id]', () => {
 
       expect(response.status).toBe(200);
       expect(data.notification.isRead).toBe(true);
-      expect(prisma.notification.updateMany).toHaveBeenCalledWith({
+      expect(models.Notification.updateAndCount).toHaveBeenCalledWith({
         where: { id: 'n1', userId: 'user-1' },
         data: { isRead: true },
       });
     });
 
     it('returns 404 when notification is not owned by user', async () => {
-      prisma.notification.updateMany.mockResolvedValue({ count: 0 });
+      models.Notification.updateAndCount.mockResolvedValue(0);
 
       const request = new NextRequest(
         'http://localhost/api/user/notifications/n-missing',
@@ -179,7 +168,7 @@ describe('/api/user/notifications/[id]', () => {
 
   describe('DELETE', () => {
     it('deletes a notification scoped to the user', async () => {
-      prisma.notification.deleteMany.mockResolvedValue({ count: 1 });
+      models.Notification.deleteAndCount.mockResolvedValue(1);
 
       const request = new NextRequest(
         'http://localhost/api/user/notifications/n1',
@@ -192,13 +181,13 @@ describe('/api/user/notifications/[id]', () => {
 
       expect(response.status).toBe(200);
       expect(data.deleted).toBe(true);
-      expect(prisma.notification.deleteMany).toHaveBeenCalledWith({
+      expect(models.Notification.deleteAndCount).toHaveBeenCalledWith({
         where: { id: 'n1', userId: 'user-1' },
       });
     });
 
     it('returns 404 when nothing deleted', async () => {
-      prisma.notification.deleteMany.mockResolvedValue({ count: 0 });
+      models.Notification.deleteAndCount.mockResolvedValue(0);
 
       const request = new NextRequest(
         'http://localhost/api/user/notifications/n-missing',

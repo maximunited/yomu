@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { getMockDb } from '../../utils/mock-db';
 import { GET, POST } from '@/app/api/admin/url-audit/route';
 
 jest.mock('@/lib/admin-auth', () => ({
@@ -8,16 +9,6 @@ jest.mock('@/lib/admin-auth', () => ({
 }));
 jest.mock('@/lib/monitoring', () => ({
   captureException: jest.fn(() => Promise.resolve()),
-}));
-jest.mock('@/lib/prisma', () => ({
-  prisma: {
-    brand: { findMany: jest.fn() },
-    benefit: { findMany: jest.fn() },
-    urlAuditReport: {
-      findUnique: jest.fn(),
-      upsert: jest.fn(),
-    },
-  },
 }));
 jest.mock('@/lib/url-audit', () => ({
   capUrlAuditJobs: jest.fn((jobs: unknown[], limit: number) =>
@@ -39,13 +30,13 @@ jest.mock('@/lib/url-audit', () => ({
 
 describe('/api/admin/url-audit', () => {
   const { requireAdmin } = require('@/lib/admin-auth');
-  const prisma = require('@/lib/prisma').prisma;
+  const { models } = getMockDb();
   const { runUrlAudit, capUrlAuditJobs } = require('@/lib/url-audit');
 
   beforeEach(() => {
     requireAdmin.mockResolvedValue({ ok: true, userId: 'user_admin' });
-    prisma.urlAuditReport.findUnique.mockResolvedValue(null);
-    prisma.urlAuditReport.upsert.mockResolvedValue({});
+    models.UrlAuditReport.first.mockResolvedValue(null);
+    models.UrlAuditReport.upsert.mockResolvedValue({});
     jest.clearAllMocks();
   });
 
@@ -68,10 +59,10 @@ describe('/api/admin/url-audit', () => {
   });
 
   it('POST runs audit against DB urls and persists', async () => {
-    prisma.brand.findMany.mockResolvedValueOnce([
+    models.Brand.all.mockResolvedValueOnce([
       { id: '1', name: 'Fox', website: 'https://www.fox.co.il' },
     ]);
-    prisma.benefit.findMany.mockResolvedValueOnce([
+    models.Benefit.all.mockResolvedValueOnce([
       {
         id: 'b1',
         title: 'Gift',
@@ -90,7 +81,7 @@ describe('/api/admin/url-audit', () => {
     expect(res.status).toBe(200);
     expect(capUrlAuditJobs).toHaveBeenCalled();
     expect(runUrlAudit).toHaveBeenCalled();
-    expect(prisma.urlAuditReport.upsert).toHaveBeenCalled();
+    expect(models.UrlAuditReport.upsert).toHaveBeenCalled();
     expect(json.source).toBe('database');
     expect(json.persistence).toBe('database');
     expect(json.persisted).toBe(true);

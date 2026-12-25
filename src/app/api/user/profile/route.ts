@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { getOrCreateUser } from '@/lib/clerk-user';
-import { prisma } from '@/lib/prisma';
+import { db } from '@/prisma/db';
+import { requireRow } from '@/lib/require-row';
 
 /**
  * Anniversary update semantics for partial PUTs:
@@ -47,19 +48,17 @@ export async function PUT(request: NextRequest) {
 
     const anniversaryUpdate = resolveAnniversaryUpdate(anniversaryDate);
 
-    const updatedUser = await prisma.user.update({
-      where: {
-        id: userId,
-      },
-      data: {
+    const updatedUser = requireRow(
+      await db.orm.public.User.where({ id: userId }).updateFirst({
         name: name || undefined,
         dateOfBirth: dateOfBirth ? new Date(dateOfBirth) : undefined,
         ...(anniversaryUpdate !== undefined
           ? { anniversaryDate: anniversaryUpdate }
           : {}),
         profilePicture: profilePicture || undefined,
-      },
-    });
+      }),
+      'User'
+    );
 
     console.log('Profile updated successfully');
 
@@ -97,27 +96,21 @@ export async function GET(request: NextRequest) {
     const dbUser = await getOrCreateUser(clerkUserId);
     const userId = dbUser.id;
 
-    const user = await prisma.user.findUnique({
-      where: {
-        id: userId,
-      },
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        dateOfBirth: true,
-        anniversaryDate: true,
-        profilePicture: true,
-        additionalBirthdays: {
-          orderBy: { createdAt: 'asc' },
-          select: {
-            id: true,
-            label: true,
-            dateOfBirth: true,
-          },
-        },
-      },
-    });
+    const user = await db.orm.public.User.where({ id: userId })
+      .select(
+        'id',
+        'name',
+        'email',
+        'dateOfBirth',
+        'anniversaryDate',
+        'profilePicture'
+      )
+      .include('additionalBirthdays', (birthday) =>
+        birthday
+          .orderBy((b) => b.createdAt.asc())
+          .select('id', 'label', 'dateOfBirth')
+      )
+      .first();
 
     if (!user) {
       return NextResponse.json({ message: 'userNotFound' }, { status: 404 });

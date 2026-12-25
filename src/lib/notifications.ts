@@ -1,3 +1,4 @@
+import { requireRow } from '@/lib/require-row';
 import { REMINDER_TYPE_ACTIVE, REMINDER_TYPE_UPCOMING } from '@/lib/reminders';
 
 export type NotificationUiType = 'info' | 'warning' | 'success';
@@ -33,7 +34,8 @@ type NotificationWithBenefit = {
   benefit: {
     id: string;
     title: string;
-    brand: { name: string };
+    // Refined to-one includes are typed nullable; brandId is a required FK
+    brand: { name: string } | null;
   } | null;
 };
 
@@ -52,18 +54,8 @@ export function serializeNotification(
       ? {
           id: row.benefit.id,
           title: row.benefit.title,
-          brand: row.benefit.brand.name,
+          brand: requireRow(row.benefit.brand, 'Brand').name,
         }
       : null,
   };
 }
-
-export const notificationInclude = {
-  benefit: {
-    select: {
-      id: true,
-      title: true,
-      brand: { select: { name: true } },
-    },
-  },
-} as const;

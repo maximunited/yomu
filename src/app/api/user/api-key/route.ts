@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { getOrCreateUser } from '@/lib/clerk-user';
-import { prisma } from '@/lib/prisma';
+import { db } from '@/prisma/db';
+import { requireRow } from '@/lib/require-row';
 
 export async function GET(request: NextRequest) {
   try {
@@ -39,11 +40,12 @@ export async function PUT(request: NextRequest) {
     }
 
     const dbUser = await getOrCreateUser(clerkUserId);
-    const user = await prisma.user.update({
-      where: { id: dbUser.id },
-      data: { apiKey: apiKey.trim() },
-      select: { apiKey: true },
-    });
+    const user = requireRow(
+      await db.orm.public.User.where({ id: dbUser.id })
+        .select('apiKey')
+        .updateFirst({ apiKey: apiKey.trim() }),
+      'User'
+    );
 
     return NextResponse.json({ apiKey: user.apiKey });
   } catch (error) {
