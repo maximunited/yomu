@@ -26,10 +26,12 @@ test.describe('Notifications page (authenticated)', () => {
     await expect(page.getByText(/sign in error|שגיאה בהתחברות/i)).toHaveCount(
       0
     );
-    const hasItems = await page.locator('.rounded-xl.shadow-lg').count();
-    const hasEmpty = await page
-      .getByText(/No notifications|אין התראות/i)
-      .count();
-    expect(hasItems > 0 || hasEmpty > 0).toBeTruthy();
+    // Waits past the loading screen, unlike a one-off count()
+    await expect(
+      page
+        .locator('.rounded-xl.shadow-lg')
+        .or(page.getByText(/No notifications|אין התראות/i))
+        .first()
+    ).toBeVisible({ timeout: 15000 });
   });
 });
