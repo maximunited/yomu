@@ -119,7 +119,7 @@
     "msw": "^3.0.13",
     "playwright": "^1.55.0",
     "prettier": "^3.10.3",
-    "prisma": "^7.10.1",
+    "prisma": "^8.0.1",
     "tailwindcss": "^4",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.77.0"
