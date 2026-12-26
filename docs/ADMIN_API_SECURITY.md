@@ -8,8 +8,8 @@ Locks Aug 12 RBAC / dangerous-route hardening with Jest regression tests (no Cle
 | ----- | -------- |
 | `src/proxy.ts` `PUBLIC_ROUTES` | Seed/setup/test-\*/admin are **not** public; Clerk `auth.protect()` applies |
 | `src/lib/admin-auth.ts` `requireAdmin()` | No session → **401**; signed-in non-admin → **403**; admin via `publicMetadata.role === 'admin'` or `ADMIN_USER_IDS` |
-| `/api/seed` | Admin **and** `ALLOW_API_SEED=1` (exact); prefer CLI `node scripts/seed.js --mode=upsert` |
-| `scripts/seed.js` | Defaults to upsert; refuses `--mode=fresh --brands=`; wipe only when `mode === 'fresh'` |
+| `/api/seed` | Admin **and** `ALLOW_API_SEED=1` (exact); prefer CLI `node scripts/seed.js --mode=upsert`. `mode=fresh` → **400** |
+| `scripts/seed.js` | Defaults to upsert; refuses `--mode=fresh --brands=`; wipe only when `mode === 'fresh'`, and only on a local database unless `--confirm-wipe=<database host>` matches |
 
 ## Running the contract suite
 

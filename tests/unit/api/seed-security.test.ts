@@ -37,8 +37,12 @@ describe('/api/seed security', () => {
     }
   });
 
-  const post = () =>
-    POST(new NextRequest('http://localhost:3000/api/seed', { method: 'POST' }));
+  const post = (query = '') =>
+    POST(
+      new NextRequest(`http://localhost:3000/api/seed${query}`, {
+        method: 'POST',
+      })
+    );
 
   it('returns 401 when unauthenticated', async () => {
     const { NextResponse } = require('next/server');
@@ -86,6 +90,13 @@ describe('/api/seed security', () => {
     const res = await post();
     expect(requireAdmin).toHaveBeenCalled();
     expect(res.status).toBe(403);
+    expect(seed).not.toHaveBeenCalled();
+  });
+
+  it.each(['fresh', 'FRESH'])('never wipes with mode=%s', async (mode) => {
+    process.env.ALLOW_API_SEED = '1';
+    const res = await post(`?mode=${mode}`);
+    expect(res.status).toBe(400);
     expect(seed).not.toHaveBeenCalled();
   });
 
