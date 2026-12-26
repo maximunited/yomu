@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/prisma/db';
+import { hasDatabaseUrl } from '@/lib/database-url';
 import { requireAdmin } from '@/lib/admin-auth';
 
 // Database initialization endpoint - creates all tables
@@ -19,8 +20,8 @@ export async function POST() {
   }
 
   try {
-    // Check if DATABASE_URL exists
-    if (!process.env.DATABASE_URL) {
+    // Check if a database URL is configured
+    if (!hasDatabaseUrl()) {
       return NextResponse.json(
         {
           message: 'DATABASE_URL environment variable not found',
@@ -310,6 +311,6 @@ export async function GET() {
     message:
       'Database initialization endpoint. Send POST request to initialize database.',
     status: 'ready',
-    hasDatabase: !!process.env.DATABASE_URL,
+    hasDatabase: hasDatabaseUrl(),
   });
 }

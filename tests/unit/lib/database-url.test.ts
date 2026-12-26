@@ -1,4 +1,4 @@
-import { getDatabaseUrl } from '@/lib/database-url';
+import { getDatabaseUrl, hasDatabaseUrl } from '@/lib/database-url';
 
 describe('getDatabaseUrl', () => {
   const env = { DATABASE_URL: 'live', PREVIEW_DATABASE_URL: 'development' };
@@ -15,5 +15,15 @@ describe('getDatabaseUrl', () => {
     expect(() =>
       getDatabaseUrl({ DATABASE_URL: 'live', VERCEL_ENV: 'preview' })
     ).toThrow('PREVIEW_DATABASE_URL');
+  });
+
+  it('reports availability of the database that will be used', () => {
+    expect(
+      hasDatabaseUrl({ PREVIEW_DATABASE_URL: 'x', VERCEL_ENV: 'preview' })
+    ).toBe(true);
+    expect(hasDatabaseUrl({ DATABASE_URL: 'x', VERCEL_ENV: 'preview' })).toBe(
+      false
+    );
+    expect(hasDatabaseUrl({ DATABASE_URL: 'x' })).toBe(true);
   });
 });
