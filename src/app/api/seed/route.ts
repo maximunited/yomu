@@ -22,6 +22,14 @@ export async function POST(request: NextRequest) {
     const mode = searchParams.get('mode') ?? 'upsert';
     const brands = searchParams.get('brands') ?? undefined;
 
+    // seed() lowercases the mode, so compare the same way
+    if (mode.toLowerCase() === 'fresh') {
+      return NextResponse.json(
+        { error: 'mode=fresh wipes the catalog and only runs from the CLI.' },
+        { status: 400 }
+      );
+    }
+
     const result = await seed({ mode, brands });
 
     return NextResponse.json({
