@@ -458,7 +458,7 @@ npm run catalog:stale          # seasonal verified refresh queue
 # Create the tables (first run)
 npm run db:migrate
 
-# Seed everything (clears existing data)
+# Seed everything (updates existing data, deletes nothing)
 npm run db:seed
 ```
 
@@ -468,6 +468,7 @@ Modes:
   ```bash
   node scripts/seed.js --mode=fresh
   ```
+  A database that is not local also needs `--confirm-wipe=<database host>`.
 - Upsert/update without wipe (safe for existing DBs):
   ```bash
   node scripts/seed.js --mode=upsert

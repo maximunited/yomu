@@ -5,6 +5,7 @@
  * How to run:
  *   - Fresh install (wipe + seed):
  *       node scripts/seed.js --mode=fresh
+ *     A database that is not local also needs --confirm-wipe=<database host>
  *   - Safe update (no wipe, upsert brands/benefits/partnerships):
  *       node scripts/seed.js --mode=upsert
  *   - Limit to specific brands (comma-separated):
@@ -26,6 +27,7 @@ const {
   buildBrandLookupMaps,
   resolveTermsUrl,
 } = require('./lib/terms-url');
+const { assertWipeAllowed } = require('./lib/wipe-guard');
 
 if (require.main === module) {
   console.log('Starting seed script...');
@@ -664,6 +666,10 @@ async function seed(options = {}) {
           'Refusing --mode=fresh with --brands=. Fresh wipe is global; omit --brands or use --mode=upsert.'
         );
       }
+      if (options.db) {
+        throw new Error('Refusing --mode=fresh outside the command line.');
+      }
+      assertWipeAllowed(process.env.DATABASE_URL, args['confirm-wipe']);
       console.log('Mode: fresh. Clearing existing data...');
       await db.orm.public.Benefit.where(all()).deleteAndCount();
       await db.orm.public.UserMembership.where(all()).deleteAndCount();
@@ -1586,5 +1592,8 @@ module.exports = {
 
 // Run only when executed directly
 if (require.main === module) {
-  seed().catch(console.error);
+  // seed() already logged the error
+  seed().catch(() => {
+    process.exitCode = 1;
+  });
 }
