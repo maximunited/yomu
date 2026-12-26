@@ -164,6 +164,10 @@
       "prettier --write",
       "npm run test -- --bail --findRelatedTests --passWithNoTests"
     ],
+    "scripts/**/*.js": [
+      "oxlint",
+      "prettier --write"
+    ],
     "*.config.{js,ts,mjs}": [
       "prettier --write"
     ],
