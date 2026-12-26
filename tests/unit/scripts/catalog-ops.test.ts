@@ -71,9 +71,11 @@ describe('parse-seed-catalog', () => {
   it('every live seed benefit resolves a termsUrl', () => {
     const catalog = parseSeedCatalog();
     const enriched = enrichCatalogBenefits(catalog);
-    const missing = enriched.filter((b) => !b.termsUrl);
+    const missing = enriched.filter((b: { termsUrl?: string }) => !b.termsUrl);
     expect(missing).toEqual([]);
-    const minna = enriched.find((b) => b.brandName === 'Minna Tomei');
+    const minna = enriched.find(
+      (b: { brandName: string }) => b.brandName === 'Minna Tomei'
+    );
     expect(minna?.termsUrl).toBe(MINNA_TOMEI_TERMS_URL);
   });
 

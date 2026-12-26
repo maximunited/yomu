@@ -497,16 +497,6 @@ export function getUpcomingBenefits(
 
 // Overload for backward compatibility with tests that pass validityType as string
 export function isBenefitActive(
-  validityType: string,
-  userDOB: Date | null,
-  currentDate?: Date
-): boolean;
-export function isBenefitActive(
-  benefit: { validityType: string },
-  userDOB: Date | null,
-  currentDate?: Date
-): boolean;
-export function isBenefitActive(
   benefitOrValidityType: string | { validityType: string },
   userDOB: Date | null,
   currentDate: Date = getBenefitNow()

@@ -810,11 +810,13 @@ describe('Benefit Validation', () => {
   });
 
   describe('isBenefitAsOfQueryAllowed', () => {
-    const originalNodeEnv = process.env.NODE_ENV;
+    // Next.js types NODE_ENV as read-only
+    const env: Record<string, string | undefined> = process.env;
+    const originalNodeEnv = env.NODE_ENV;
     const originalAllow = process.env.ALLOW_BENEFIT_ASOF;
 
     afterEach(() => {
-      process.env.NODE_ENV = originalNodeEnv;
+      env.NODE_ENV = originalNodeEnv;
       if (originalAllow === undefined) {
         delete process.env.ALLOW_BENEFIT_ASOF;
       } else {
@@ -823,13 +825,13 @@ describe('Benefit Validation', () => {
     });
 
     it('allows asOf outside production', () => {
-      process.env.NODE_ENV = 'development';
+      env.NODE_ENV = 'development';
       delete process.env.ALLOW_BENEFIT_ASOF;
       expect(isBenefitAsOfQueryAllowed()).toBe(true);
     });
 
     it('blocks asOf in production unless ALLOW_BENEFIT_ASOF=1', () => {
-      process.env.NODE_ENV = 'production';
+      env.NODE_ENV = 'production';
       delete process.env.ALLOW_BENEFIT_ASOF;
       expect(isBenefitAsOfQueryAllowed()).toBe(false);
 
