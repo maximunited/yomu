@@ -41,11 +41,14 @@ describe('assertWipeAllowed', () => {
     expect(() => assertWipeAllowed(remoteUrl, REMOTE)).not.toThrow();
   });
 
-  it('checks the host pg really connects to', () => {
-    expect(() =>
-      assertWipeAllowed(`postgresql://u:p@localhost/neondb?host=${REMOTE}`)
-    ).toThrow(REMOTE);
-  });
+  it.each([`host=${REMOTE}`, `host=localhost&host=${REMOTE}`])(
+    'checks the host pg really connects to with ?%s',
+    (query) => {
+      expect(() =>
+        assertWipeAllowed(`postgresql://u:p@localhost/neondb?${query}`)
+      ).toThrow(REMOTE);
+    }
+  );
 
   it.each([undefined, '', 'not a url'])('refuses the address %p', (url) => {
     expect(() => assertWipeAllowed(url)).toThrow(/could not read/);

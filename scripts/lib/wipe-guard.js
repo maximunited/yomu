@@ -11,8 +11,8 @@ const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', 'db']);
 function databaseHost(databaseUrl) {
   try {
     const url = new URL(databaseUrl);
-    // pg connects to ?host= instead of the host in the address when it is set
-    return url.searchParams.get('host') || url.hostname;
+    // pg connects to the last ?host= instead of the host in the address
+    return url.searchParams.getAll('host').at(-1) || url.hostname;
   } catch {
     return '';
   }
