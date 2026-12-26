@@ -128,7 +128,7 @@
     "prettier": "^3.10.3",
     "prisma": "^8.0.1",
     "tailwindcss": "^4",
-    "typescript": "^6.0.3",
+    "typescript": "^7.1.2",
     "typescript-eslint": "^8.77.0"
   },
   "overrides": {
