@@ -53,6 +53,24 @@ before step 2, but logs `CONTRACT.SIGNATURE_MISSING`.
 
 Prisma 7 can still use a signed database, so rolling the app back is safe.
 
+## Which database is used
+
+| Where             | Variable               | Neon branch   |
+| ----------------- | ---------------------- | ------------- |
+| Production        | `DATABASE_URL`         | `main` (live) |
+| Vercel previews   | `PREVIEW_DATABASE_URL` | `development` |
+| Local development | `.env.local`           | `development` |
+
+Previews never fall back to the live database. `development` started as a copy
+of the live data and has its own password. A migration in a PR needs
+`npm run db:migrate` locally, which also updates the previews' database.
+
+To run a command against production, pass its URL for that command only:
+
+```bash
+DATABASE_URL="$(neon connection-string main --project-id <project-id>)" npm run db:migrate
+```
+
 ## Deploying a schema change
 
 Run `npm run db:migrate` against production **before** merging to `master`.
