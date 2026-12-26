@@ -38,8 +38,8 @@ It never drops tables or columns that the schema does not mention.
 
 ## Deploying the Prisma 8 release
 
-Vercel builds do not touch the database (`scripts/conditional-db-push.js` skips
-there), so production needs these steps by hand, once:
+Vercel builds never change the database, so production needed these steps by
+hand, once (done on 2026-12-26):
 
 1. Check, read-only: `npx prisma db verify --schema-only`. It must pass. If a
    column is missing, add it with an additive `ALTER TABLE` and check again.
@@ -53,8 +53,17 @@ before step 2, but logs `CONTRACT.SIGNATURE_MISSING`.
 
 Prisma 7 can still use a signed database, so rolling the app back is safe.
 
-Later releases that contain a migration: run `npm run db:migrate` against
-production before deploying the app.
+## Deploying a schema change
+
+Run `npm run db:migrate` against production **before** merging to `master`.
+
+Production builds on Vercel check this, read-only
+(`scripts/postbuild-database.js`). If the live tables do not match the schema,
+the build fails and the previous deployment stays live. Migrate, then redeploy.
+Previews are not checked. `buildCommand` in
+`vercel.json` must stay `npm run build`: a plain `next build` skips the check. `SKIP_DB_VERIFY=1` in Vercel bypasses the check.
+
+## Legacy password column
 
 The Prisma 7 migration that dropped the legacy `User.password` column is gone
 with `prisma/migrations`. If a database still has the column it is harmless. To

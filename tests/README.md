@@ -15,7 +15,6 @@ Integration tests that verify end-to-end functionality:
 - `test-ui-partnerships.js` - UI partnership display tests
 - `final-multi-brand-test.js` - Comprehensive multi-brand system test
 - `create-partnerships.js` - Partnership creation utilities
-- `add-giraffe-partnership.js` - Legacy Giraffe partnership setup
 
 ### `/api`
 
