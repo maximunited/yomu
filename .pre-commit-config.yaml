@@ -59,12 +59,12 @@ repos:
         additional_dependencies:
           - prettier@3.9.6
 
-  # ESLint - JavaScript/TypeScript linting (uses project's ESLint)
+  # Oxlint - JavaScript/TypeScript linting (uses project's Oxlint)
   - repo: local
     hooks:
-      - id: eslint
-        name: Lint with ESLint
-        entry: npx eslint --fix
+      - id: oxlint
+        name: Lint with Oxlint
+        entry: npx oxlint
         language: system
         types: [file]
         files: \.(js|jsx|ts|tsx)$
@@ -135,6 +135,6 @@ ci:
   autoupdate_commit_msg: 'chore: update pre-commit hooks'
   autoupdate_schedule: weekly
   skip:
-    - eslint
+    - oxlint
     - typescript-check
     - jest-related

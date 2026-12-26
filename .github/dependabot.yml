@@ -17,7 +17,6 @@ updates:
       nextjs:
         patterns:
           - 'next'
-          - 'eslint-config-next'
       # Group React packages together
       react:
         patterns:
@@ -39,11 +38,10 @@ updates:
         patterns:
           - 'prisma'
           - '@prisma/*'
-      # Group ESLint and Prettier
+      # Group Oxlint and Prettier
       linting:
         patterns:
-          - 'eslint'
-          - '@eslint/*'
+          - 'oxlint'
           - 'prettier'
       # Group Tailwind CSS packages
       tailwind:

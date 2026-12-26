@@ -120,7 +120,7 @@ YomU is a Next.js 16 application designed for mobile-first birthday benefits agg
 
 ```
 ┌─────────────────────────────────┐
-│   ESLint + Prettier             │
+│   Oxlint + Prettier             │
 │   ├── Husky (Git Hooks)         │
 │   ├── lint-staged               │
 │   ├── Commitizen                │

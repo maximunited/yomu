@@ -35,9 +35,8 @@ jobs:
       - name: Prisma contract and migrations are up to date
         run: npm run prisma:check
 
-      - name: Lint (non-blocking)
-        run: |
-          npm run lint || echo "Lint had warnings/errors (non-blocking)"
+      - name: Lint
+        run: npm run lint
 
       - name: Type-check and build
         env:
