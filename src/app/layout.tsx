@@ -45,7 +45,7 @@ export default function RootLayout({
   return (
     <html lang="he" dir="rtl">
       <body className={inter.className}>
-        <ClerkProvider localization={heIL}>
+        <ClerkProvider localization={heIL} afterSignOutUrl="/">
           <DarkModeProvider>
             <LanguageProvider>
               {children}

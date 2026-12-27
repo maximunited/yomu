@@ -17,7 +17,7 @@ export const sentryRestrictiveDataCollection = {
     request: false,
     response: false,
   },
-  httpBodies: [] as string[],
+  httpBodies: [] as never[],
   urlQueryParams: false,
   genAI: { inputs: false, outputs: false },
   databaseQueryData: false,
@@ -48,9 +48,7 @@ export function scrubUnknown(value: unknown): unknown {
  * Defense-in-depth beforeSend: strip email-like substrings from event payloads.
  * Does not remove opaque IDs intentionally placed in tags/extra.
  */
-export function scrubSentryEvent<T extends Record<string, unknown>>(
-  event: T
-): T {
+export function scrubSentryEvent<T extends object>(event: T): T {
   const next = { ...event } as T & {
     message?: string;
     logentry?: { message?: string; formatted?: string };

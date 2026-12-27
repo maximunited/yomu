@@ -13,6 +13,6 @@ Sentry.init({
   tracesSampleRate: Number(process.env.SENTRY_TRACES_SAMPLE_RATE ?? 0.1),
   dataCollection: sentryRestrictiveDataCollection,
   beforeSend(event) {
-    return scrubSentryEvent(event as Record<string, unknown>) as typeof event;
+    return scrubSentryEvent(event);
   },
 });

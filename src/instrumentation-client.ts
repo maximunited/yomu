@@ -18,7 +18,7 @@ Sentry.init({
   replaysSessionSampleRate: 0,
   replaysOnErrorSampleRate: 0,
   beforeSend(event) {
-    return scrubSentryEvent(event as Record<string, unknown>) as typeof event;
+    return scrubSentryEvent(event);
   },
 });
 

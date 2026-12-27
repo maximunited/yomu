@@ -851,7 +851,7 @@ function DashboardPageContent() {
 
   console.log('Upcoming benefits count:', upcomingBenefits.length);
 
-  const remindBrandIds = new Set(
+  const remindBrandIds = new Set<string | undefined>(
     userMemberships
       .filter((m) => m.isActive && m.remindEnabled !== false)
       .map((m) => m.brandId)

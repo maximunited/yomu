@@ -57,7 +57,7 @@ export default function HomePage() {
               <Link href="/dashboard">
                 <Button variant="outline">{t('dashboard')}</Button>
               </Link>
-              <UserButton afterSignOutUrl="/" />
+              <UserButton />
             </Show>
           </div>
         </nav>

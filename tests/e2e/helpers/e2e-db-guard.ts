@@ -17,6 +17,7 @@ export type E2EDbGuardEnv = {
   E2E_ALLOW_DB_SEED?: string;
   E2E_ALLOW_REMOTE_DB?: string;
   DATABASE_URL?: string;
+  [key: string]: string | undefined;
 };
 
 export function isE2EDbSeedAllowed(env: E2EDbGuardEnv = process.env): boolean {
