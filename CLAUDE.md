@@ -20,7 +20,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `npm run dev` - Start development server with Turbopack (port 3000)
 - `npm run build` - Create production build
 - `npm start` - Start production server
-- `npm run lint` - Run ESLint
+- `npm run lint` - Run Oxlint (fails above the warning cap in `.oxlintrc.json`; lower `maxWarnings` when you fix some)
 - `npm run format` - Format code with Prettier
 - `npm run format:check` - Check code formatting without modifying files
 - `npm run test` - Run Jest unit tests from tests/unit/ directory
@@ -129,7 +129,7 @@ yomu/
 ├── prisma/                     # Database schema and migrations
 ├── public/                     # Static assets
 ├── docs/                       # Documentation
-└── [config files]             # Jest, ESLint, Playwright, etc.
+└── [config files]             # Jest, Oxlint, Playwright, etc.
 ```
 
 ### Test Organization
@@ -461,13 +461,13 @@ This project uses Husky + lint-staged to automatically enforce code quality on c
 - **Trailing Whitespace**: All trailing whitespace is automatically removed
 - **End of File**: Files must end with a single newline
 - **Prettier Formatting**: Code is automatically formatted according to .prettierrc (2 spaces, single quotes, semicolons)
-- **ESLint**: Linting issues are auto-fixed where possible; unfixable issues block the commit
+- **Oxlint**: Lint errors block the commit
 - **TypeScript**: Code must compile without errors
 - **Tests**: Related tests run automatically for changed files (`--findRelatedTests`)
 
 **What lint-staged does:**
 - Runs only on staged files (fast and efficient)
-- Applies ESLint fixes and Prettier formatting
+- Runs Oxlint and applies Prettier formatting
 - Runs tests related to the changed files
 - Automatically adds formatting changes back to the commit
 - Blocks commit if tests fail or unfixable issues exist

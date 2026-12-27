@@ -24,7 +24,7 @@ This project uses automated pre-commit hooks that enforce code quality. Understa
 
 #### Quality Gates
 
-- **ESLint**: All linting errors must be resolved before commit
+- **Oxlint**: All linting errors must be resolved before commit
 - **TypeScript**: Code must compile without type errors
 - **Tests**: All tests must pass before commit is allowed
 
@@ -38,7 +38,7 @@ This project uses automated pre-commit hooks that enforce code quality. Understa
   "files.insertFinalNewline": true,
   "editor.formatOnSave": true,
   "editor.codeActionsOnSave": {
-    "source.fixAll.eslint": true
+    "source.fixAll.oxc": "explicit"
   }
 }
 ```

@@ -28,7 +28,7 @@ pre-commit install --hook-type pre-push
 
 **What it does:**
 - Formats code with Prettier
-- Lints with ESLint
+- Lints with Oxlint
 - Validates commit messages (Conventional Commits)
 - Checks for secrets, trailing whitespace, merge conflicts
 - Runs type checking and tests on pre-push
@@ -76,7 +76,7 @@ npm run ci:full
   - UI components (rendering + interaction)
 
 **3. Code Quality Checklist:**
-- [ ] ESLint passes with no errors
+- [ ] Oxlint passes (`npm run lint`)
 - [ ] Prettier formatting applied
 - [ ] TypeScript compiles with no errors
 - [ ] No new console.log statements (use proper logging)

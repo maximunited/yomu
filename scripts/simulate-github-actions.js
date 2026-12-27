@@ -67,13 +67,9 @@ function simulateGitHubActions() {
   logStep('Install Dependencies', 'Installing with npm ci');
   runCommand('npm ci', 'Dependency installation');
 
-  // Step 4: Lint (non-blocking)
-  logStep('Lint', 'Running ESLint (non-blocking)');
-  runCommand(
-    'npm run lint || echo "Lint had warnings/errors (non-blocking)"',
-    'ESLint check',
-    { continueOnError: true }
-  );
+  // Step 4: Lint
+  logStep('Lint', 'Running Oxlint');
+  runCommand('npm run lint', 'Oxlint check');
 
   // Step 5: Type-check and build
   logStep('Type-check and Build', 'Building Next.js application');

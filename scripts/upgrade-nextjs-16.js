@@ -6,7 +6,7 @@ console.log('🚀 Upgrading to Next.js 16...\n');
 
 try {
   console.log('Step 1: Installing Next.js 16 and related packages...');
-  execSync('npm install next@latest eslint-config-next@latest', {
+  execSync('npm install next@latest', {
     encoding: 'utf-8',
     stdio: 'inherit',
   });

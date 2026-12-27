@@ -262,7 +262,7 @@ git push -u origin feature/my-feature
 
 Pre-commit hooks will automatically:
 - Format code with Prettier
-- Fix ESLint issues
+- Check for lint errors with Oxlint
 - Run related tests
 - Remove trailing whitespace
 

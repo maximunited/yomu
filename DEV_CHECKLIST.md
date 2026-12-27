@@ -53,7 +53,7 @@ npm run format
 - ✅ Trailing whitespace removed
 - ✅ Files end with newline
 - ✅ Prettier formatting applied
-- ✅ ESLint fixes applied
+- ✅ Oxlint passes
 - ✅ Related tests run
 - ✅ Quick CI check runs
 

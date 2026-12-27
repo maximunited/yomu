@@ -100,8 +100,8 @@ function simulateCISetup() {
 }
 
 function runLinting() {
-  logStep('Linting', 'Running ESLint checks');
-  return runCommand('npm run lint', 'ESLint check');
+  logStep('Linting', 'Running Oxlint checks');
+  return runCommand('npm run lint', 'Oxlint check');
 }
 
 function runBuild() {

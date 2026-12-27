@@ -63,7 +63,7 @@ npm run ci:format:check
 ## 🎯 What Each Script Does
 
 ### `ci:quick` - Fast Pre-Commit Check
-- ✅ ESLint validation
+- ✅ Oxlint validation
 - ✅ Prettier format check
 - ✅ Next.js build
 - ✅ Jest unit tests

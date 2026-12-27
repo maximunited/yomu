@@ -17,7 +17,6 @@ updates:
       nextjs:
         patterns:
           - 'next'
-          - 'eslint-config-next'
       # Group React packages together
       react:
         patterns:
@@ -39,11 +38,10 @@ updates:
         patterns:
           - 'prisma'
           - '@prisma/*'
-      # Group ESLint and Prettier
+      # Group Oxlint and Prettier
       linting:
         patterns:
-          - 'eslint'
-          - '@eslint/*'
+          - 'oxlint'
           - 'prettier'
       # Group Tailwind CSS packages
       tailwind:
@@ -78,12 +76,6 @@ updates:
         update-types: ['version-update:semver-major']
       - dependency-name: 'react-dom'
         update-types: ['version-update:semver-major']
-      # TypeScript 7 replaced the compiler API that typescript-eslint uses, so
-      # npm ci and linting fail with any 7.x version. Remove this once
-      # typescript-eslint supports 7.x without its experimental backends:
-      # https://github.com/typescript-eslint/typescript-eslint/issues/10940
-      - dependency-name: 'typescript'
-        versions: ['>= 7.0.a']
 
   # Enable version updates for GitHub Actions
   - package-ecosystem: 'github-actions'
