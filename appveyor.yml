@@ -30,6 +30,3 @@ build_script:
 artifacts:
   - path: coverage/lcov.info
     name: coverage-lcov
-
-cache:
-  - node_modules -> package-lock.json
