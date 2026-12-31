@@ -1,10 +1,18 @@
 # Build disabled - Scrutinizer's infrastructure too old for Node.js >=22.18.0
 # Using GitHub Actions for CI/CD instead
-# Scrutinizer only used for static code analysis, so its test step is a no-op
+# Scrutinizer only used for static code analysis, so every build step is a no-op
 build:
-  tests:
-    override:
-      - true
+  nodes:
+    analysis:
+      project_setup:
+        override:
+          - true
+      dependencies:
+        override:
+          - true
+      tests:
+        override:
+          - true
 
 filter:
   excluded_paths:
