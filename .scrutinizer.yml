@@ -2,6 +2,9 @@
 # Using GitHub Actions for CI/CD instead
 # Scrutinizer only used for static code analysis, so every build step is a no-op
 build:
+  # Otherwise it tries to install 22.18.0, which its nvm list (up to 22.14.0) lacks
+  environment:
+    node: v22.14.0
   nodes:
     analysis:
       project_setup:
