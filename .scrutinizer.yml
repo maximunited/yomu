@@ -16,6 +16,19 @@ build:
       tests:
         override:
           - true
+    # Scrutinizer also runs a "tests" node that this file did not define
+    tests:
+      environment:
+        node: v22.14.0
+      project_setup:
+        override:
+          - true
+      dependencies:
+        override:
+          - true
+      tests:
+        override:
+          - true
 
 filter:
   excluded_paths:
