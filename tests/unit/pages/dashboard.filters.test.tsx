@@ -33,9 +33,33 @@ Object.assign(navigator, {
   },
 });
 
+// Fake only Date: user-event and waitFor need real timers
+const REAL_TIMERS = [
+  'hrtime',
+  'nextTick',
+  'performance',
+  'queueMicrotask',
+  'requestAnimationFrame',
+  'cancelAnimationFrame',
+  'requestIdleCallback',
+  'cancelIdleCallback',
+  'setImmediate',
+  'clearImmediate',
+  'setInterval',
+  'clearInterval',
+  'setTimeout',
+  'clearTimeout',
+] as const;
+
 describe('Dashboard Filters and Search', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    // The mock user's birthday is January 1. On that day both benefits move from
+    // "upcoming" to "active", where English titles are not shown in Hebrew.
+    jest.useFakeTimers({
+      now: new Date(2024, 5, 15, 12),
+      doNotFake: [...REAL_TIMERS],
+    });
     mockUseUser.mockReturnValue({
       user: {
         id: 'user_test123',
@@ -120,6 +144,10 @@ describe('Dashboard Filters and Search', () => {
           ],
         }),
       });
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
   });
 
   it('should filter benefits by search term', async () => {
