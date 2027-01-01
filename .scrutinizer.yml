@@ -2,8 +2,24 @@
 # Using GitHub Actions for CI/CD instead
 # Scrutinizer only used for static code analysis, so every build step is a no-op
 build:
+  # Setup only, never runs our code. Node 18+ needs a newer glibc than Scrutinizer's image has
+  environment:
+    node: v16.20.2
   nodes:
     analysis:
+      project_setup:
+        override:
+          - true
+      dependencies:
+        override:
+          - true
+      tests:
+        override:
+          - true
+    # Scrutinizer also runs a "tests" node that this file did not define
+    tests:
+      environment:
+        node: v16.20.2
       project_setup:
         override:
           - true
