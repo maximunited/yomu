@@ -115,7 +115,7 @@
     "jest-environment-jsdom": "^30.5.2",
     "lint-staged": "^17.7.1",
     "msw": "^3.0.13",
-    "oxlint": "^1.99.0",
+    "oxlint": "^1.100.0",
     "playwright": "^1.55.0",
     "prettier": "^3.10.3",
     "prisma": "^8.0.1",
